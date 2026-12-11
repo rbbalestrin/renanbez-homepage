@@ -6,7 +6,6 @@ const HEIGHT = 440; // ~2.33:1 matching the curved 45" monitor_screen geometry
 
 interface ScreenDynamicState {
   coffeeRefills: number;
-  pokemonClicks: number;
 }
 
 const NIGHT_SKY = '#263361';
@@ -212,7 +211,7 @@ function paintScreen(
         ctx.fillStyle = '#f5f5f4';
         ctx.fillText(v, 190, y);
       });
-      drawFooter(ctx, 'CLICK HEADPHONES OR HOMELAB TO OPEN ~/uses');
+      drawFooter(ctx, 'CLICK HOMELAB RACK TO OPEN ~/uses');
       break;
     }
 
@@ -290,32 +289,6 @@ function paintScreen(
       break;
     }
 
-    case 'pokemon': {
-      drawPixelFrame(ctx, target.panelTitle, 'EASTER EGG ★');
-      ctx.font = '800 48px "Nunito", system-ui, sans-serif';
-      ctx.fillStyle = '#fafaf9';
-      ctx.fillText('Pokemon Champions', 52, 152);
-
-      ctx.fillStyle = NIGHT_SKY;
-      ctx.fillRect(52, 178, 368, 54);
-      ctx.strokeStyle = CAMPFIRE;
-      ctx.lineWidth = 3;
-      ctx.strokeRect(52, 178, 368, 54);
-      ctx.font = '700 28px "DotGothic16", ui-monospace, monospace';
-      ctx.fillStyle = CAMPFIRE;
-      ctx.fillText('PEAK: GM2  →  CHAMPION', 74, 214);
-
-      ctx.font = '400 24px "Nunito", system-ui, sans-serif';
-      ctx.fillStyle = '#e7e5e4';
-      const msg =
-        state.pokemonClicks > 0
-          ? `Gengar used Shadow Ball! Porygon used Tri Attack! (×${state.pokemonClicks})`
-          : 'Desk squad: Porygon + Gengar. Click either plush to cheer!';
-      ctx.fillText(msg, 52, 286);
-      drawFooter(ctx, 'ROAD TO POKEMON CHAMPION');
-      break;
-    }
-
     case 'coffee': {
       drawPixelFrame(ctx, target.panelTitle, 'EASTER EGG');
       ctx.font = '800 48px "Nunito", system-ui, sans-serif';
@@ -353,12 +326,7 @@ export class MonitorPreviewBank {
   private cache = new Map<string, THREE.CanvasTexture>();
 
   getTexture(id: InteractionId, state: ScreenDynamicState): THREE.CanvasTexture {
-    const dynamicKey =
-      id === 'coffee'
-        ? `coffee:${state.coffeeRefills}`
-        : id === 'pokemon'
-          ? `pokemon:${state.pokemonClicks}`
-          : id;
+    const dynamicKey = id === 'coffee' ? `coffee:${state.coffeeRefills}` : id;
 
     const existing = this.cache.get(dynamicKey);
     if (existing) return existing;
@@ -377,9 +345,9 @@ export class MonitorPreviewBank {
     texture.anisotropy = 8;
     texture.needsUpdate = true;
 
-    if (id === 'coffee' || id === 'pokemon') {
+    if (id === 'coffee') {
       for (const [k, tex] of this.cache.entries()) {
-        if (k.startsWith(`${id}:`)) {
+        if (k.startsWith('coffee:')) {
           tex.dispose();
           this.cache.delete(k);
         }

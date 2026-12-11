@@ -1673,7 +1673,6 @@ def build():
     bookshelf()
     current_book()
     headphones()
-    porygon()
     gengar()
     mug()
     rack()

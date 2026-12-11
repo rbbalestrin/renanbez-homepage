@@ -7,7 +7,6 @@ export type InteractionId =
   | 'uses'
   | 'substack'
   | 'letterboxd'
-  | 'pokemon'
   | 'coffee';
 
 export type InteractionKind = 'route' | 'external' | 'easter-egg';
@@ -82,13 +81,13 @@ export const INTERACTIONS: Record<InteractionId, InteractionTarget> = {
     floatingLabel: 'Uses',
     panelTitle: '~/uses',
     buttonLabel: 'Open',
-    objectLabel: 'Audio & Homelab',
+    objectLabel: 'Homelab',
     command: 'neofetch --uses',
     subtitle: 'Audiophile cans, split keeb, 3U homelab & tools',
     accent: '#22d3ee',
     href: '/uses',
-    anchorNode: 'headphones_stand',
-    nodes: ['headphones_stand', 'homelab_rack'],
+    anchorNode: 'homelab_rack',
+    nodes: ['homelab_rack'],
   },
   substack: {
     id: 'substack',
@@ -119,20 +118,6 @@ export const INTERACTIONS: Record<InteractionId, InteractionTarget> = {
     href: 'https://letterboxd.com/rbbalestrin/',
     anchorNode: 'wall_poster',
     nodes: ['wall_poster'],
-  },
-  pokemon: {
-    id: 'pokemon',
-    kind: 'easter-egg',
-    label: 'Pokemon GM2',
-    floatingLabel: 'Pokemon GM2',
-    panelTitle: '~/pokemon',
-    buttonLabel: 'Cheer',
-    objectLabel: 'Porygon & Gengar',
-    command: 'battle --rank gm2',
-    subtitle: 'Pokemon Champions GM2 · Road to Champion',
-    accent: '#f43f5e',
-    anchorNode: 'porygon_plush',
-    nodes: ['porygon_plush', 'gengar_plush'],
   },
   coffee: {
     id: 'coffee',

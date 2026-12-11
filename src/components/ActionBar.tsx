@@ -19,7 +19,6 @@ export function ActionBar() {
     setTouchPreviewId,
     isSceneReady,
     triggerCoffeeEgg,
-    triggerPokemonEgg,
   } = useStage();
 
   const isPanelOpen = interactionFromPathname(router.path) !== null;
@@ -42,8 +41,6 @@ export function ActionBar() {
       router.push(shownTarget.href as '/works' | '/about' | '/books' | '/uses');
     } else if (shownTarget.kind === 'external' && shownTarget.href) {
       window.open(shownTarget.href, '_blank', 'noopener,noreferrer');
-    } else if (shownTarget.id === 'pokemon') {
-      triggerPokemonEgg();
     } else if (shownTarget.id === 'coffee') {
       triggerCoffeeEgg();
     }

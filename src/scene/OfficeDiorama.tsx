@@ -63,10 +63,10 @@ const PER_LIGHT_MULTIPLIER: Record<string, number> = {
   'Web Velvet rim': 1.25,
 };
 
-const ANIMATED_NODE_NAMES = new Set(['porygon_plush', 'gengar_plush', 'coffee_mug']);
+const ANIMATED_NODE_NAMES = new Set(['coffee_mug']);
 
-// Occluders stay raycastable so hovering the chair or desk front blocks props hidden behind them
-const OCCLUDER_PREFIXES = ['Desk', 'Task chair', 'Task_chair'];
+// Occluders stay raycastable so hovering the chair, desk, or decorative props blocks hidden items behind them
+const OCCLUDER_PREFIXES = ['Desk', 'Task chair', 'Task_chair', 'gengar_plush', 'headphones_stand'];
 const isOccluder = (name: string) => OCCLUDER_PREFIXES.some((p) => name.startsWith(p));
 
 useGLTF.preload(MODEL_URL, DRACO_PATH);
@@ -82,11 +82,8 @@ export function OfficeDiorama() {
     setTouchPreviewId,
     activeEggPreview,
     coffeeRefills,
-    pokemonClicks,
     coffeeBurstTick,
-    pokemonBounceTick,
     triggerCoffeeEgg,
-    triggerPokemonEgg,
     setSceneReady,
     rememberPanelOrigin,
     labelElementsRef,
@@ -100,8 +97,6 @@ export function OfficeDiorama() {
   const steamOriginRef = useRef<THREE.Vector3>(new THREE.Vector3(0.9438, 0.8786, -0.6171));
 
   // References for interactive animations
-  const porygonRef = useRef<THREE.Object3D | null>(null);
-  const gengarRef = useRef<THREE.Object3D | null>(null);
   const mugRef = useRef<THREE.Object3D | null>(null);
   const basePositions = useRef<Map<THREE.Object3D, THREE.Vector3>>(new Map());
   const baseRotations = useRef<Map<THREE.Object3D, THREE.Euler>>(new Map());
@@ -115,8 +110,6 @@ export function OfficeDiorama() {
   const scratchSpherical = useMemo(() => new THREE.Spherical(), []);
   const scratchProjected = useMemo(() => new THREE.Vector3(), []);
 
-  const pokemonAnimRef = useRef(0);
-  const lastPokemonTick = useRef(pokemonBounceTick);
   const coffeeAnimRef = useRef(0);
   const lastCoffeeTick = useRef(coffeeBurstTick);
 
@@ -196,19 +189,7 @@ export function OfficeDiorama() {
         steamOriginRef.current.copy(worldPos);
       }
 
-      if (obj.name === 'porygon_plush') {
-        porygonRef.current = obj;
-        if (!basePositions.current.has(obj)) {
-          basePositions.current.set(obj, obj.position.clone());
-          baseRotations.current.set(obj, obj.rotation.clone());
-        }
-      } else if (obj.name === 'gengar_plush') {
-        gengarRef.current = obj;
-        if (!basePositions.current.has(obj)) {
-          basePositions.current.set(obj, obj.position.clone());
-          baseRotations.current.set(obj, obj.rotation.clone());
-        }
-      } else if (obj.name === 'coffee_mug') {
+      if (obj.name === 'coffee_mug') {
         mugRef.current = obj;
         if (!basePositions.current.has(obj)) {
           basePositions.current.set(obj, obj.position.clone());
@@ -367,13 +348,12 @@ export function OfficeDiorama() {
 
     const previewTex = previewBank.getTexture(displayedPreviewId, {
       coffeeRefills,
-      pokemonClicks,
     });
     mat.map = previewTex;
     mat.emissiveMap = previewTex;
     mat.emissiveIntensity = 1.42;
     mat.needsUpdate = true;
-  }, [displayedPreviewId, coffeeRefills, pokemonClicks, previewBank]);
+  }, [displayedPreviewId, coffeeRefills, previewBank]);
 
   useEffect(() => {
     document.body.style.cursor = hoveredId && !isPanelOpen ? 'pointer' : 'auto';
@@ -383,9 +363,8 @@ export function OfficeDiorama() {
   }, [hoveredId, isPanelOpen]);
 
   // Zero-allocation per-frame camera parallax, label tracking & easter egg animations
-  useFrame((state, rawDelta) => {
+  useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
-    const t = state.clock.elapsedTime;
 
     // 1. Responsive framing + smooth cursor-following parallax
     const aspect = size.width / Math.max(1, size.height);
@@ -425,51 +404,7 @@ export function OfficeDiorama() {
       }
     }
 
-    // 3. Pokemon easter egg bounce (Porygon + Gengar celebrate together!)
-    if (pokemonBounceTick !== lastPokemonTick.current) {
-      lastPokemonTick.current = pokemonBounceTick;
-      pokemonAnimRef.current = 1.0;
-    }
-    if (pokemonAnimRef.current > 0) {
-      pokemonAnimRef.current = Math.max(0, pokemonAnimRef.current - delta * 1.15);
-    }
-    const pBounce = pokemonAnimRef.current;
-    const pHover = hoveredId === 'pokemon' ? 1 : 0;
-
-    if (pBounce > 0 || pHover > 0) {
-      const porygon = porygonRef.current;
-      if (porygon) {
-        const basePos = basePositions.current.get(porygon);
-        const baseRot = baseRotations.current.get(porygon);
-        if (basePos && baseRot) {
-          const hop = Math.abs(Math.sin(pBounce * Math.PI * 3)) * pBounce * 0.14 + pHover * 0.014;
-          porygon.position.set(basePos.x, basePos.y + hop, basePos.z);
-          porygon.rotation.set(
-            baseRot.x,
-            baseRot.y + Math.sin(pBounce * Math.PI * 4) * pBounce * 0.35,
-            baseRot.z + Math.sin(t * 5) * pHover * 0.035,
-          );
-        }
-      }
-
-      const gengar = gengarRef.current;
-      if (gengar) {
-        const basePos = basePositions.current.get(gengar);
-        const baseRot = baseRotations.current.get(gengar);
-        if (basePos && baseRot) {
-          const hop =
-            Math.abs(Math.sin(pBounce * Math.PI * 3 + 0.4)) * pBounce * 0.12 + pHover * 0.012;
-          gengar.position.set(basePos.x, basePos.y + hop, basePos.z);
-          gengar.rotation.set(
-            baseRot.x,
-            baseRot.y + Math.sin(pBounce * Math.PI * 4) * pBounce * 0.4,
-            baseRot.z,
-          );
-        }
-      }
-    }
-
-    // 4. Coffee mug playful wiggle on click
+    // 3. Coffee mug playful wiggle on click
     if (coffeeBurstTick !== lastCoffeeTick.current) {
       lastCoffeeTick.current = coffeeBurstTick;
       coffeeAnimRef.current = 1.0;
@@ -544,8 +479,6 @@ export function OfficeDiorama() {
     } else if (target.kind === 'external' && target.href) {
       setTouchPreviewId(null);
       window.open(target.href, '_blank', 'noopener,noreferrer');
-    } else if (id === 'pokemon') {
-      triggerPokemonEgg();
     } else if (id === 'coffee') {
       triggerCoffeeEgg();
     }

@@ -27,11 +27,8 @@ interface StageContextValue {
   /** Temporary preview override when triggering an easter egg */
   activeEggPreview: InteractionId | null;
   coffeeRefills: number;
-  pokemonClicks: number;
   coffeeBurstTick: number;
-  pokemonBounceTick: number;
   triggerCoffeeEgg: () => void;
-  triggerPokemonEgg: () => void;
   isSceneReady: boolean;
   setSceneReady: (ready: boolean) => void;
   sceneFailed: boolean;
@@ -52,9 +49,7 @@ export function StageProvider({ children }: { children: ReactNode }) {
   const [touchPreviewId, setTouchPreviewId] = useState<InteractionId | null>(null);
   const [activeEggPreview, setActiveEggPreview] = useState<InteractionId | null>(null);
   const [coffeeRefills, setCoffeeRefills] = useState(0);
-  const [pokemonClicks, setPokemonClicks] = useState(0);
   const [coffeeBurstTick, setCoffeeBurstTick] = useState(0);
-  const [pokemonBounceTick, setPokemonBounceTick] = useState(0);
   const [isSceneReady, setSceneReady] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
 
@@ -79,12 +74,6 @@ export function StageProvider({ children }: { children: ReactNode }) {
     flashEggPreview('coffee');
   }, [flashEggPreview]);
 
-  const triggerPokemonEgg = useCallback(() => {
-    setPokemonClicks((c) => c + 1);
-    setPokemonBounceTick((t) => t + 1);
-    flashEggPreview('pokemon');
-  }, [flashEggPreview]);
-
   const value = useMemo<StageContextValue>(
     () => ({
       hoveredId,
@@ -93,11 +82,8 @@ export function StageProvider({ children }: { children: ReactNode }) {
       setTouchPreviewId,
       activeEggPreview,
       coffeeRefills,
-      pokemonClicks,
       coffeeBurstTick,
-      pokemonBounceTick,
       triggerCoffeeEgg,
-      triggerPokemonEgg,
       isSceneReady,
       setSceneReady,
       sceneFailed,
@@ -112,11 +98,8 @@ export function StageProvider({ children }: { children: ReactNode }) {
       touchPreviewId,
       activeEggPreview,
       coffeeRefills,
-      pokemonClicks,
       coffeeBurstTick,
-      pokemonBounceTick,
       triggerCoffeeEgg,
-      triggerPokemonEgg,
       isSceneReady,
       sceneFailed,
       rememberPanelOrigin,
