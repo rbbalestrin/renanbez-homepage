@@ -1,4 +1,4 @@
-"""Build Renan's corner office diorama v4. Run with Blender 5.3 in background mode."""
+"""Build Renan's corner office diorama with the late-night Cozy Synth rig. Run with Blender 5.3 in background mode."""
 
 import itertools
 import math
@@ -70,7 +70,7 @@ DESK_FRONT = BACK - WING_DEPTH
 RETURN_FRONT = -0.92
 DISPLAY_X, DISPLAY_Y = 0.255, 1.48
 SHELVES = (0.105, 0.53, 0.955, 1.38, 1.805)
-EMISSION = {"led": 1.15, "amber": 1.1, "shelf_glow": 0.7}
+EMISSION = {"led": 5.0, "amber": 4.2, "shelf_glow": 3.4, "df2142": 1.25, "ff4251": 1.7}
 
 
 def rgb(code):
@@ -89,11 +89,15 @@ def material(key):
     m = bpy.data.materials.new(key)
     bs = m.node_tree.nodes.get("Principled BSDF")
     bs.inputs["Base Color"].default_value = color
-    bs.inputs["Roughness"].default_value = 0.84
+    bs.inputs["Roughness"].default_value = {
+        "wine": 0.34, "vermilion": 0.24, "coral": 0.32, "cream": 0.42, "paper": 0.48,
+    }.get(key, 0.84)
     if key in ("brass", "metal", "bronze", "aluminum"):
         bs.inputs["Metallic"].default_value = 0.42
     if key in EMISSION:
-        bs.inputs["Emission Color"].default_value = color
+        # Keep red embroidery saturated through the highlight roll-off.
+        tint = {"df2142": "dd0928", "ff4251": "fb1030"}.get(key)
+        bs.inputs["Emission Color"].default_value = (*map(linear, rgb(tint)), 1) if tint else color
         bs.inputs["Emission Strength"].default_value = EMISSION[key]
     m.diffuse_color = color
     MATS[key] = m
@@ -163,6 +167,7 @@ def print_material(name, art, directory, glow=0, repeat=False):
     bs.inputs["Roughness"].default_value = 0.9
     ns.links.new(tex.outputs["Color"], bs.inputs["Base Color"])
     if glow:
+        m.cycles.emission_sampling = "NONE"  # The light rig supplies the screen and window spill.
         ns.links.new(tex.outputs["Color"], bs.inputs["Emission Color"])
         bs.inputs["Emission Strength"].default_value = glow
     MATS[name] = m
@@ -453,7 +458,7 @@ def surface_tiles(directory):
             # A packed linear roughness map also survives the glTF metallic/roughness export.
             rough = Pixels(64, 64, "929292")
             for i in range(0, len(art.pixels), 3):
-                val = 158 + (art.pixels[i] - 99)
+                val = 103 + (art.pixels[i] - 99)
                 rough.pixels[i:i+3] = bytes((val, val, val))
             path = directory / "Walnut finish.png"
             rough.save(path)
@@ -617,7 +622,7 @@ def night_view(directory):
         for j in range(height):
             half = (j // 3) + 1
             p.rect(x-half, y-height+j, 2*half-1, 1, "213449")
-    print_material("After midnight", p, directory, 0.32)
+    print_material("After midnight", p, directory, 1.24)
 
 
 def walls_and_floor():
@@ -839,7 +844,9 @@ def macbook():
     cells = {}
     alloy, light, dark, edge = "9ca5b1", "a5aeba", "909ba8", "b3bdc7"
     for swatch in (alloy, light, dark, edge):
-        material(swatch).node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 0.42
+        shader = material(swatch).node_tree.nodes["Principled BSDF"]
+        shader.inputs["Metallic"].default_value = 0.54
+        shader.inputs["Roughness"].default_value = 0.31
 
     # The foot tapers into two stepped jaws. Rubber lines their inner faces.
     for z in range(10):
@@ -1368,17 +1375,56 @@ def bookshelf():
     m.finish()
 
 
-def area(name, loc, target, power, color, size):
-    data = bpy.data.lights.new(name, "AREA")
-    data.energy = power * 0.59
+def lamp(name, kind, loc, target, power, color):
+    data = bpy.data.lights.new(name, kind)
+    data.energy = power
     data.color = color
-    data.shape = "DISK"
-    data.size = size * 0.76
+    data.volume_factor = 0
     obj = bpy.data.objects.new(name, data)
+    obj.visible_volume_scatter = kind == "SPOT"
     bpy.context.collection.objects.link(obj)
     obj.location = (loc[0] * LAYOUT_UNIT, loc[1] * LAYOUT_UNIT, loc[2])
     target = (target[0] * LAYOUT_UNIT, target[1] * LAYOUT_UNIT, target[2])
     obj.rotation_euler = (Vector(target) - obj.location).to_track_quat("-Z", "Y").to_euler()
+    return data
+
+
+def area(name, loc, target, power, color, width, height):
+    data = lamp(name, "AREA", loc, target, power, color)
+    data.shape = "RECTANGLE"
+    data.size, data.size_y = width, height
+    return data
+
+
+def window_air():
+    # Only the window lights scatter in this bounded volume. It stays out of the GLB.
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0.20, 1.08))
+    air = bpy.context.object
+    air.name = "Window air"
+    air.dimensions = (3.22, 1.99, 2.18)
+    air.display_type = "WIRE"
+    mat = bpy.data.materials.new("Moonlit air")
+    tree = mat.node_tree
+    tree.nodes.remove(tree.nodes.get("Principled BSDF"))
+    scatter = tree.nodes.new("ShaderNodeVolumeScatter")
+    scatter.inputs["Density"].default_value = 0.135
+    scatter.inputs["Anisotropy"].default_value = 0.16
+    tree.links.new(scatter.outputs["Volume"], tree.nodes["Material Output"].inputs["Volume"])
+    air.data.materials.append(mat)
+
+
+def fog_glow(scene):
+    tree = bpy.data.node_groups.new("Night halation", "CompositorNodeTree")
+    tree.interface.new_socket(name="Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    source = tree.nodes.new("CompositorNodeRLayers")
+    glow = tree.nodes.new("CompositorNodeGlare")
+    for key, value in {"Type": "Fog Glow", "Quality": "High", "Threshold": 0.64,
+                       "Strength": 0.78, "Size": 0.62}.items():
+        glow.inputs[key].default_value = value
+    output = tree.nodes.new("NodeGroupOutput")
+    tree.links.new(source.outputs["Image"], glow.inputs["Image"])
+    tree.links.new(glow.outputs["Image"], output.inputs["Image"])
+    scene.compositor_effects.new("Night halation").node_group = tree
 
 
 def camera(name, loc, target, scale):
@@ -1412,33 +1458,84 @@ def frame_miniature(cam, aspect, margin):
 
 def setup_studio():
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE"
-    scene.eevee.taa_render_samples = 80
-    scene.eevee.use_raytracing = True
-    scene.eevee.ray_tracing_options.use_denoise = True
+    # Fixed CPU samples keep the fine volume gradients reproducible across builds.
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.seed = 2407
+    scene.cycles.samples = 64
+    scene.cycles.use_adaptive_sampling = False
+    scene.cycles.use_denoising = True
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    scene.cycles.denoising_use_gpu = False
+    scene.cycles.max_bounces = 4
+    scene.cycles.diffuse_bounces = 0
+    scene.cycles.volume_bounces = 1
     scene.unit_settings.system = "METRIC"
-    scene.world = bpy.data.worlds.new("Blue hour")
+    scene.world = bpy.data.worlds.new("Midnight obsidian")
     bg = scene.world.node_tree.nodes.get("Background")
-    # This scene-linear input resolves to a #0b1020 backdrop through the AgX look.
     scene.render.dither_intensity = 0
-    bg.inputs["Color"].default_value = (*map(linear, rgb("1b1d30")), 1)
+    # AgX maps this world input to #060914 in the finished PNG.
+    bg.inputs["Color"].default_value = (*map(linear, rgb("151624")), 1)
     bg.inputs["Strength"].default_value = 1
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
-    area("Plinth grazing light", (2.5, -2.9, 0.32), (0.3, -1.1, -0.19), 12, (0.79, 0.72, 0.66), 1.8)
-    area("Warm pool", (-1.35, -3.1, 3.9), (-0.2, 0.88, 0.65), 72, (1, 0.72, 0.52), 2.8)
-    area("Silk fill", (3.0, -2.6, 2.85), (0.08, 0.44, 0.76), 47, (0.53, 0.65, 1), 3.0)
-    area("Blue hour window", (-2.22, 0.10, 1.42), (-1.1, 0.08, 0.73), 36, (0.23, 0.48, 1), 0.78)
-    area("Moonlit joinery", (-1.25, -2.3, 0.93), (-1.82, -0.84, 0.38), 10, (0.53, 0.69, 1), 0.90)
-    area("Walnut rim", (-0.3, 1.2, 3.2), (0, 0.6, 0.7), 41, (1, 0.75, 0.49), 2.0)
-    area("Display bounce", (DISPLAY_X, 1.24, 1.15), (0.043, 0.78, TOP), 26, (0.67, 0.84, 1), 0.86)
+    fog_glow(scene)
+    window_air()
+
+    # The window is a print on solid plaster. Start the shafts on the room side
+    # of two panes so the muntin leaves a dark break in the light.
+    for name, y, power in [("Moon through upper pane", 0.38, 104),
+                           ("Moon through near pane", -0.27, 57)]:
+        origin, target = (-2.28, y, 1.72), (0.38, y-0.75, 0.07)
+        beam = lamp(name, "SPOT", origin, target, power, (0.16, 0.40, 1))
+        beam.spot_size = math.radians(32)
+        beam.spot_blend = 0.42
+        beam.shadow_soft_size = 0.05
+        beam.use_square = True
+        beam.volume_factor = 2.65
+        # Lift the shaft in air without bleaching the headphones under it.
+        shaft = lamp(name + " haze", "SPOT", origin, target, power * 2.65, (0.11, 0.35, 1))
+        shaft.spot_size = math.radians(30)
+        shaft.spot_blend = 0.4
+        shaft.volume_factor = 1
+        haze = bpy.data.objects[shaft.name]
+        haze.visible_diffuse = False
+        haze.visible_glossy = False
+        haze.visible_transmission = False
+    area("Window reveal", (-2.23, 0.30, 1.40), (-1.4, 0.55, 0.80),
+         8.5, (0.22, 0.50, 1), 0.59, 0.28)
+    area("Silk fill", (2.75, -2.7, 2.3), (-0.6, 0.72, 0.79),
+         10, (0.47, 0.42, 0.82), 1.7, 1.35)
+    area("Moonlit joinery", (-1.45, -1.85, 0.64), (-1.82, -0.77, 0.38),
+         1.8, (0.32, 0.45, 0.89), 0.48, 0.21)
+    area("Plinth grazing light", (2.45, -2.7, 0.22), (0.25, -1.05, -0.12),
+         2.8, (0.50, 0.38, 0.60), 1.1, 0.22)
+    area("Walnut rim", (-0.34, 1.36, 2.63), (-0.25, -0.48, 0.59),
+         12, (0.52, 0.58, 1), 1.12, 0.18)
+    area("Chair edge", (1.0, -1.45, 1.46), (0.12, -0.3, 0.64),
+         4.0, (0.42, 0.51, 0.94), 0.70, 0.15)
+    area("Aluminum glint", (-1.05, 0.05, 1.62), (-1.40, 1.53, 0.96),
+         3.3, (0.61, 0.77, 1), 0.48, 0.085)
+    area("Ceramic glint", (2.12, 0.28, 1.18), (1.43, 0.935, 0.86),
+         1.35, (1, 0.48, 0.29), 0.20, 0.07)
+    area("Display bounce", (DISPLAY_X, 1.18, 1.18), (0.16, 0.74, TOP),
+         13, (1, 0.64, 0.38), 1.06, 0.23)
+    area("Babel sky spill", (0.30, 1.55, 1.52), (0.2, 1.72, 1.63),
+         1.25, (0.18, 0.46, 0.9), 1.32, 0.26)
+    area("Poster reflection", (-1.37, 0.48, 1.67), (-1.78, BACK, 1.59),
+         3.1, (0.52, 0.62, 1), 0.64, 0.38)
+    area("Rack diode spill", (-1.66, -0.88, 0.26), (-1.5, -1.04, 0.03),
+         0.28, (0.035, 0.8, 0.90), 0.12, 0.06)
     case_x = (CASE_LEFT + CASE_RIGHT) / 2
-    area("Bookcase reflection", (1.67, 0.32, 1.68), (case_x, 1.22, 0.95), 13, (1, 0.77, 0.52), 1)
-    area("Velvet rim", (2.79, 1.63, 2.50), (case_x, 1.39, 2.02), 15, (1, 0.59, 0.34), 0.58)
-    area("Velvet face", (1.68, 0.53, 2.29), (case_x, 1.39, 2.04), 7, (0.76, 0.74, 1), 0.60)
+    area("Velvet rim", (2.66, 1.62, 2.28), (case_x, 1.39, 2.05),
+         3.0, (0.49, 0.31, 0.95), 0.38, 0.17)
+    area("Velvet face", (2.16, 0.91, 1.93), (case_x, 1.39, 2.02),
+         0.72, (1, 0.45, 0.23), 0.25, 0.09)
     for i, level in enumerate(SHELVES[1:]):
-        area(f"Shelf wash {i+1}", (case_x, BACK-0.52, level-0.035),
-             (case_x, BACK-0.29, level-0.29), 4.2, (1, 0.54, 0.24), 0.47)
+        strip = area(f"Shelf wash {i+1}", (case_x, BACK-0.55, level-0.044),
+                     (case_x, BACK-0.32, level-0.23), 2.25, (1, 1, 1), 0.39, 0.045)
+        strip.use_temperature = True
+        strip.temperature = 2400
     hero = camera("Camera_Hero", (3.05, -7.2, 5.15), (0, 0.16, 0.91), 5.74)
     frame_miniature(hero, 1600/1000, 0.083)
     return [
@@ -1466,6 +1563,7 @@ def batch_paint(mesh, paint, metal):
     for mat in palette:
         shader = mat.node_tree.nodes.get("Principled BSDF")
         if (shader.inputs["Base Color"].is_linked or shader.inputs["Emission Strength"].default_value
+                or not math.isclose(shader.inputs["Roughness"].default_value, 0.84, abs_tol=1e-5)
                 or shader.inputs["Alpha"].default_value < 1):
             surfaces.append(mat)
         else:
@@ -1508,24 +1606,17 @@ def export_web(path, hero):
                 originals.append((obj, obj.data))
                 obj.data = obj.data.copy()
                 batch_paint(obj.data, paint, metal)
-        for name, candela in [
-            ("Warm pool", 46),
-            ("Plinth grazing light", 1.7),
-            ("Silk fill", 17),
-            ("Blue hour window", 2.35),
-            ("Display bounce", 2.15),
-            ("Moonlit joinery", 0.58),
-            ("Bookcase reflection", 2.5),
-            ("Velvet rim", 2.4),
-            ("Velvet face", 1.3),
-            *((f"Shelf wash {i+1}", 0.30) for i in range(4)),
-        ]:
-            softbox = bpy.data.objects[name]
-            lamp = bpy.data.lights.new("Web " + name, "SPOT")
-            lamp.color = softbox.data.color
-            lamp.energy = candela
-            lamp.spot_size = math.radians(130)
-            lamp.spot_blend = 0.8
+        for softbox in list(bpy.context.scene.objects):
+            if softbox.type != "LIGHT" or not softbox.visible_diffuse:
+                continue
+            source = softbox.data
+            lamp = bpy.data.lights.new("Web " + softbox.name, "SPOT")
+            lamp.color = source.color
+            if source.use_temperature:
+                lamp.color = tuple(c * t for c, t in zip(source.color, source.temperature_color))
+            lamp.energy = source.energy * 0.32
+            lamp.spot_size = source.spot_size if source.type == "SPOT" else math.radians(130)
+            lamp.spot_blend = source.spot_blend if source.type == "SPOT" else 0.8
             obj = bpy.data.objects.new(lamp.name, lamp)
             bpy.context.collection.objects.link(obj)
             obj.matrix_world = softbox.matrix_world.copy()
@@ -1568,7 +1659,7 @@ def build():
     bpy.context.preferences.filepaths.save_version = 0
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
-        print_material("Babel at dusk", babel(), directory, 1.24)
+        print_material("Babel at dusk", babel(), directory, 2.48)
         night_view(directory)
         textiles(directory)
         surface_tiles(directory)
