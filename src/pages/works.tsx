@@ -127,18 +127,19 @@ export default async function WorksPage() {
       <TerminalOverlay section="works">
         <section>
           <PageHeading>Works</PageHeading>
-          <div className="mt-6 grid items-start gap-4 sm:grid-cols-2">
-            {FEATURED_WORKS.map((work) => (
-              <LinkCard
-                key={work.slug}
-                href={work.href}
-                title={work.title}
-                eyebrow={work.eyebrow}
-                badge={work.years}
-                image={work.image}
-              >
-                {work.summary}
-              </LinkCard>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            {FEATURED_WORKS.map((work, index) => (
+              <div key={work.slug} className={index === 0 ? 'sm:col-span-2' : undefined}>
+                <LinkCard
+                  href={work.href}
+                  title={work.title}
+                  eyebrow={work.eyebrow}
+                  badge={work.years}
+                  image={work.image}
+                >
+                  {work.summary}
+                </LinkCard>
+              </div>
             ))}
           </div>
         </section>

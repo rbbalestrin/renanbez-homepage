@@ -311,8 +311,8 @@ export function OfficeDiorama() {
 
     // 1. Responsive framing + smooth cursor-following parallax
     const aspect = size.width / Math.max(1, size.height);
-    // Pull camera back slightly on narrower screens so the cutaway never clips horizontally
-    const responsiveZoom = aspect < 1.35 ? THREE.MathUtils.clamp(1.38 / aspect, 1.0, 1.82) : 1.0;
+    // Pull camera back on narrower/portrait screens so the entire cutaway (window to bookshelf) fits cleanly
+    const responsiveZoom = aspect < 1.35 ? THREE.MathUtils.clamp(1.26 / aspect, 1.0, 2.95) : 1.0;
 
     const targetOffsetX = reducedMotionRef.current ? 0 : pointerTarget.current.x;
     const targetOffsetY = reducedMotionRef.current ? 0 : pointerTarget.current.y;
