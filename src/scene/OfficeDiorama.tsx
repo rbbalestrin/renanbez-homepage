@@ -65,6 +65,10 @@ const PER_LIGHT_MULTIPLIER: Record<string, number> = {
 
 const ANIMATED_NODE_NAMES = new Set(['porygon_plush', 'gengar_plush', 'coffee_mug']);
 
+// Occluders stay raycastable so hovering the chair or desk front blocks props hidden behind them
+const OCCLUDER_PREFIXES = ['Desk', 'Task chair', 'Task_chair'];
+const isOccluder = (name: string) => OCCLUDER_PREFIXES.some((p) => name.startsWith(p));
+
 useGLTF.preload(MODEL_URL, DRACO_PATH);
 
 export function OfficeDiorama() {
@@ -102,6 +106,8 @@ export function OfficeDiorama() {
   const basePositions = useRef<Map<THREE.Object3D, THREE.Vector3>>(new Map());
   const baseRotations = useRef<Map<THREE.Object3D, THREE.Euler>>(new Map());
   const labelAnchors = useRef<Map<InteractionId, THREE.Vector3>>(new Map());
+  const nodeAnchors = useRef<Map<string, THREE.Vector3>>(new Map());
+  const activeAnchorNodeRef = useRef<Map<InteractionId, string>>(new Map());
 
   // Reusable scratch objects for zero per-frame allocations inside useFrame
   const scratchOffset = useMemo(() => new THREE.Vector3(), []);
@@ -221,8 +227,8 @@ export function OfficeDiorama() {
             list.push(obj);
             groupedOutlines.set(interactionId, list);
           }
-        } else {
-          // Non-interactive geometry (walls, floor, rug, chair, desk, plinth) skips raycasting
+        } else if (!isOccluder(obj.name) && !(obj.parent && isOccluder(obj.parent.name))) {
+          // Background geometry (walls, floor, rug, plinth, window) skips raycasting
           obj.raycast = NOOP_RAYCAST;
         }
 
@@ -290,27 +296,48 @@ export function OfficeDiorama() {
 
     outlineMeshesRef.current = groupedOutlines;
 
-    // Compute world-space top-center anchor above each interaction's primary 3D object
-    const anchors = new Map<InteractionId, THREE.Vector3>();
+    // Compute world-space top-center anchor for EVERY interactive node (so multi-prop
+    // groups like Porygon+Gengar or Bookshelf+DeskBook place the label over the hovered prop!)
+    const defaultAnchors = new Map<InteractionId, THREE.Vector3>();
+    const perNode = new Map<string, THREE.Vector3>();
     const box = new THREE.Box3();
     for (const item of ALL_INTERACTIONS) {
-      const anchorObj =
-        root.getObjectByName(item.anchorNode) ??
-        root.getObjectByName(item.anchorNode.replace(/\s+/g, '_'));
-      if (anchorObj) {
-        box.setFromObject(anchorObj);
-        if (!box.isEmpty()) {
-          const yAnchor = item.id === 'books' ? box.max.y - 0.22 : box.max.y + 0.04;
-          const zAnchor =
-            item.id === 'books' ? box.max.z + 0.08 : (box.min.z + box.max.z) * 0.5;
-          anchors.set(
-            item.id,
-            new THREE.Vector3((box.min.x + box.max.x) * 0.5, yAnchor, zAnchor),
-          );
+      for (const rawName of item.nodes) {
+        if (rawName === 'Steam hit area' || rawName === 'coffee_steam_anchor') continue;
+        const nodeObj =
+          root.getObjectByName(rawName) ??
+          root.getObjectByName(rawName.replace(/\s+/g, '_'));
+        if (!nodeObj) continue;
+        box.setFromObject(nodeObj);
+        if (box.isEmpty()) continue;
+
+        let xAnchor = (box.min.x + box.max.x) * 0.5;
+        let yAnchor = box.max.y + 0.04;
+        let zAnchor = (box.min.z + box.max.z) * 0.5;
+
+        // Custom visual polish for multi-part silhouettes
+        if (rawName === 'bookshelf') {
+          // Stay clear of Gengar perched on top of the bookshelf
+          yAnchor = box.max.y - 0.22;
+          zAnchor = box.max.z + 0.08;
+        } else if (rawName === 'macbook_vertical') {
+          // Center over the vertical laptop chassis on the left, not the USB-C cable behind the monitor
+          xAnchor = box.min.x + 0.14;
+          yAnchor = box.max.y + 0.03;
+        } else if (rawName === 'homelab_rack') {
+          yAnchor = box.max.y + 0.02;
+          zAnchor = box.max.z + 0.06;
+        }
+
+        const vec = new THREE.Vector3(xAnchor, yAnchor, zAnchor);
+        perNode.set(rawName, vec);
+        if (rawName === item.anchorNode) {
+          defaultAnchors.set(item.id, vec);
         }
       }
     }
-    labelAnchors.current = anchors;
+    labelAnchors.current = defaultAnchors;
+    nodeAnchors.current = perNode;
 
     // Static shadow maps: render once now, never waste GPU re-rendering shadows 60x/sec
     gl.shadowMap.autoUpdate = false;
@@ -366,15 +393,16 @@ export function OfficeDiorama() {
 
     const targetOffsetX = reducedMotionRef.current || isPanelOpen ? 0 : pointerTarget.current.x;
     const targetOffsetY = reducedMotionRef.current || isPanelOpen ? 0 : pointerTarget.current.y;
-    const damp = 1 - Math.exp(-delta * 4.2);
+    const damp = 1 - Math.exp(-delta * 3.2);
     currentParallax.current.x += (targetOffsetX - currentParallax.current.x) * damp;
     currentParallax.current.y += (targetOffsetY - currentParallax.current.y) * damp;
 
     scratchOffset.copy(BASE_CAM_OFFSET).multiplyScalar(responsiveZoom);
     scratchSpherical.setFromVector3(scratchOffset);
-    scratchSpherical.theta += currentParallax.current.x * 0.095;
+    // Subtle craftz.dog-style ~3 deg orbit so small desk props never slide out from under the cursor
+    scratchSpherical.theta += currentParallax.current.x * 0.055;
     scratchSpherical.phi = THREE.MathUtils.clamp(
-      scratchSpherical.phi + currentParallax.current.y * 0.048,
+      scratchSpherical.phi + currentParallax.current.y * 0.028,
       0.72,
       1.22,
     );
@@ -383,12 +411,13 @@ export function OfficeDiorama() {
     camera.position.lerp(scratchDesired, 1 - Math.exp(-delta * 6.0));
     camera.lookAt(HERO_CAM_TARGET);
 
-    // 2. Project only the hovered label (or all anchors when idle) into screen coordinates
+    // 2. Always keep all 8 floating label anchors projected (tracking the exact hovered prop!)
     if (!isPanelOpen) {
-      for (const [id, anchor] of labelAnchors.current.entries()) {
-        if (hoveredId !== id) continue;
+      for (const [id, fallbackAnchor] of labelAnchors.current.entries()) {
         const el = labelElementsRef.current.get(id);
         if (!el) continue;
+        const activeNode = activeAnchorNodeRef.current.get(id);
+        const anchor = (activeNode ? nodeAnchors.current.get(activeNode) : undefined) ?? fallbackAnchor;
         scratchProjected.copy(anchor).project(camera);
         const x = (scratchProjected.x + 1) * 0.5 * size.width;
         const y = (1 - scratchProjected.y) * 0.5 * size.height;
@@ -460,20 +489,49 @@ export function OfficeDiorama() {
     }
   });
 
-  const handlePointerOver = (e: ThreeEvent<PointerEvent>) => {
+  const resolveAnchorNodeName = (object: THREE.Object3D | null, id: InteractionId): string | null => {
+    // Keep Works label pinned above the 45" monitor so it never blocks the live preview
+    if (id === 'works') return 'monitor_body';
+    const validNodes = INTERACTIONS[id].nodes;
+    let cursor: THREE.Object3D | null = object;
+    while (cursor) {
+      const normalized = cursor.name.replace(/_/g, ' ');
+      for (const n of validNodes) {
+        if (cursor.name === n || normalized === n) {
+          return n === 'Steam hit area' || n === 'coffee_steam_anchor' ? 'coffee_mug' : n;
+        }
+      }
+      cursor = cursor.parent;
+    }
+    return INTERACTIONS[id].anchorNode;
+  };
+
+  const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
     if (e.pointerType === 'touch' || isPanelOpen) return;
-    const hit = resolveInteractionFromObject(e.object);
-    if (!hit) return;
+    // Stop at the closest mesh: interactive props highlight; desk/chair occluders cleanly clear
     e.stopPropagation();
+    const hit = resolveInteractionFromObject(e.object);
+    if (hit) {
+      const nodeName = resolveAnchorNodeName(e.object, hit);
+      if (nodeName) activeAnchorNodeRef.current.set(hit, nodeName);
+    }
     setHoveredId(hit);
   };
 
   const handlePointerOut = (e: ThreeEvent<PointerEvent>) => {
     if (e.pointerType === 'touch') return;
-    const hit = resolveInteractionFromObject(e.object);
-    if (!hit) return;
-    e.stopPropagation();
-    setHoveredId(null);
+    // Only clear when the pointer truly left all raycasted meshes (prevents multi-primitive flicker!)
+    if (e.intersections.length === 0) {
+      setHoveredId(null);
+      return;
+    }
+    const frontObj = e.intersections[0]?.object ?? null;
+    const frontHit = resolveInteractionFromObject(frontObj);
+    if (frontHit) {
+      const nodeName = resolveAnchorNodeName(frontObj, frontHit);
+      if (nodeName) activeAnchorNodeRef.current.set(frontHit, nodeName);
+    }
+    setHoveredId(frontHit);
   };
 
   const activateTarget = (id: InteractionId, origin?: { x: number; y: number }) => {
@@ -495,9 +553,9 @@ export function OfficeDiorama() {
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     if (isPanelOpen) return;
+    e.stopPropagation();
     const hit = resolveInteractionFromObject(e.object);
     if (!hit) return;
-    e.stopPropagation();
 
     const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
     if (isCoarsePointer && INTERACTIONS[hit].kind !== 'easter-egg') {
@@ -518,7 +576,7 @@ export function OfficeDiorama() {
 
       <primitive
         object={gltf.scene}
-        onPointerOver={handlePointerOver}
+        onPointerMove={handlePointerMove}
         onPointerOut={handlePointerOut}
         onClick={handleClick}
       />
