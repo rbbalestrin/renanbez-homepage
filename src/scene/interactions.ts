@@ -16,11 +16,16 @@ export interface InteractionTarget {
   id: InteractionId;
   kind: InteractionKind;
   label: string;
+  floatingLabel: string;
+  panelTitle: string;
+  buttonLabel: string;
   objectLabel: string;
   command: string;
   subtitle: string;
   accent: string;
   href?: string;
+  /** Preferred node used to anchor the floating 3D label */
+  anchorNode: string;
   nodes: readonly string[];
 }
 
@@ -28,93 +33,127 @@ export const INTERACTIONS: Record<InteractionId, InteractionTarget> = {
   works: {
     id: 'works',
     kind: 'route',
-    label: '/works',
+    label: 'Works',
+    floatingLabel: 'Works',
+    panelTitle: '~/works',
+    buttonLabel: 'Open',
     objectLabel: 'Workstation',
     command: 'cd ~/works',
     subtitle: 'Selected software, products & experiments',
     accent: '#60a5fa',
     href: '/works',
+    anchorNode: 'monitor_body',
     nodes: ['monitor_body', 'monitor_screen', 'split_keyboard', 'mouse_pad'],
   },
   about: {
     id: 'about',
     kind: 'route',
-    label: '/about',
-    objectLabel: 'MacBook Vertical',
+    label: 'About',
+    floatingLabel: 'About',
+    panelTitle: '~/about',
+    buttonLabel: 'Open',
+    objectLabel: 'MacBook',
     command: 'cat ~/about.md',
     subtitle: 'Renan Bez · Brazil · vim/arch, btw',
     accent: '#a78bfa',
     href: '/about',
+    anchorNode: 'macbook_vertical',
     nodes: ['macbook_vertical'],
   },
   books: {
     id: 'books',
     kind: 'route',
-    label: '/books',
-    objectLabel: 'Bookshelf & Desk Book',
+    label: 'Books',
+    floatingLabel: 'Books',
+    panelTitle: '~/books',
+    buttonLabel: 'Open',
+    objectLabel: 'Bookshelf',
     command: 'ls ~/books',
     subtitle: 'Reading log · Currently: Four Thousand Weeks',
-    accent: '#f59e0b',
+    accent: '#f6c56b',
     href: '/books',
+    anchorNode: 'bookshelf',
     nodes: ['bookshelf', 'current_book'],
   },
   uses: {
     id: 'uses',
     kind: 'route',
-    label: '/uses',
+    label: 'Uses',
+    floatingLabel: 'Uses',
+    panelTitle: '~/uses',
+    buttonLabel: 'Open',
     objectLabel: 'Audio & Homelab',
     command: 'neofetch --uses',
     subtitle: 'Audiophile cans, split keeb, 3U homelab & tools',
     accent: '#22d3ee',
     href: '/uses',
+    anchorNode: 'headphones_stand',
     nodes: ['headphones_stand', 'homelab_rack'],
   },
   substack: {
     id: 'substack',
     kind: 'external',
-    label: 'Substack ↗',
-    objectLabel: 'Desk Notebook',
+    label: 'Substack',
+    floatingLabel: 'Substack ↗',
+    panelTitle: '~/substack',
+    buttonLabel: 'Visit',
+    objectLabel: 'Notebook',
     command: 'open renanbez.substack.com',
     subtitle: 'Essays and notes on things I like',
     accent: '#fb923c',
     href: 'https://renanbez.substack.com/',
+    anchorNode: 'center_notebook',
     nodes: ['center_notebook'],
   },
   letterboxd: {
     id: 'letterboxd',
     kind: 'external',
-    label: 'Letterboxd ↗',
-    objectLabel: 'Poster Gallery',
+    label: 'Letterboxd',
+    floatingLabel: 'Letterboxd ↗',
+    panelTitle: '~/letterboxd',
+    buttonLabel: 'Visit',
+    objectLabel: 'Wall Posters',
     command: 'open letterboxd.com/rbbalestrin',
     subtitle: 'Film diary, ratings & favorites',
     accent: '#4ade80',
     href: 'https://letterboxd.com/rbbalestrin/',
+    anchorNode: 'wall_poster',
     nodes: ['wall_poster'],
   },
   pokemon: {
     id: 'pokemon',
     kind: 'easter-egg',
-    label: 'GM2 · Pokémon',
+    label: 'Pokemon GM2',
+    floatingLabel: 'Pokemon GM2',
+    panelTitle: '~/pokemon',
+    buttonLabel: 'Cheer',
     objectLabel: 'Porygon & Gengar',
     command: 'battle --rank gm2',
     subtitle: 'Pokemon Champions GM2 · Road to Champion',
     accent: '#f43f5e',
+    anchorNode: 'porygon_plush',
     nodes: ['porygon_plush', 'gengar_plush'],
   },
   coffee: {
     id: 'coffee',
     kind: 'easter-egg',
-    label: 'Refill Coffee',
+    label: 'Coffee',
+    floatingLabel: 'Coffee',
+    panelTitle: '~/coffee',
+    buttonLabel: 'Refill',
     objectLabel: 'Coffee Mug',
     command: 'brew --pour-over',
     subtitle: 'Coffee addicted · Click for fresh steam',
     accent: '#f97316',
+    anchorNode: 'coffee_mug',
     nodes: ['coffee_mug', 'Steam hit area', 'coffee_steam_anchor'],
   },
 };
 
+export const ALL_INTERACTIONS = Object.values(INTERACTIONS);
+
 const NODE_TO_INTERACTION = new Map<string, InteractionId>();
-for (const target of Object.values(INTERACTIONS)) {
+for (const target of ALL_INTERACTIONS) {
   for (const nodeName of target.nodes) {
     NODE_TO_INTERACTION.set(nodeName, target.id);
     NODE_TO_INTERACTION.set(nodeName.replace(/\s+/g, '_'), target.id);
@@ -145,17 +184,3 @@ export function interactionFromPathname(pathname: string): InteractionId | null 
       return null;
   }
 }
-
-export const SOCIAL_LINKS = [
-  { label: 'Substack', href: 'https://renanbez.substack.com/' },
-  { label: 'Letterboxd', href: 'https://letterboxd.com/rbbalestrin/' },
-  { label: 'GitHub', href: 'https://github.com/rbbalestrin' },
-  { label: 'X', href: 'https://twitter.com/themirsbible' },
-] as const;
-
-export const ROUTE_LINKS = [
-  { id: 'works' as const, label: 'works', href: '/works' },
-  { id: 'about' as const, label: 'about', href: '/about' },
-  { id: 'books' as const, label: 'books', href: '/books' },
-  { id: 'uses' as const, label: 'uses', href: '/uses' },
-] as const;

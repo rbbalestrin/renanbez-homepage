@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { useRouter } from 'waku';
 import { CoffeeSteam } from './CoffeeSteam';
 import {
+  ALL_INTERACTIONS,
   INTERACTIONS,
   type InteractionId,
   interactionFromPathname,
@@ -64,6 +65,8 @@ export function OfficeDiorama() {
     triggerCoffeeEgg,
     triggerPokemonEgg,
     setSceneReady,
+    rememberPanelOrigin,
+    labelElementsRef,
   } = useStage();
 
   const previewBank = useMemo(() => new MonitorPreviewBank(), []);
@@ -79,6 +82,8 @@ export function OfficeDiorama() {
   const basePositions = useRef<Map<THREE.Object3D, THREE.Vector3>>(new Map());
   const baseRotations = useRef<Map<THREE.Object3D, THREE.Euler>>(new Map());
   const highlightMeshes = useRef<Map<InteractionId, THREE.Mesh[]>>(new Map());
+  const labelAnchors = useRef<Map<InteractionId, THREE.Vector3>>(new Map());
+  const projectedVec = useMemo(() => new THREE.Vector3(), []);
 
   const pokemonAnimRef = useRef(0);
   const lastPokemonTick = useRef(pokemonBounceTick);
@@ -90,8 +95,7 @@ export function OfficeDiorama() {
   const currentParallax = useRef({ x: 0, y: 0 });
   const reducedMotionRef = useRef(false);
 
-  const activeRouteId = interactionFromPathname(router.path);
-  const isOverlayOpen = activeRouteId !== null;
+    const activeRouteId = interactionFromPathname(router.path);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -234,6 +238,30 @@ export function OfficeDiorama() {
     });
 
     highlightMeshes.current = grouped;
+
+    // Compute world-space top-center anchor above each interaction's primary 3D object
+    const anchors = new Map<InteractionId, THREE.Vector3>();
+    const box = new THREE.Box3();
+    for (const item of ALL_INTERACTIONS) {
+      const anchorObj =
+        root.getObjectByName(item.anchorNode) ??
+        root.getObjectByName(item.anchorNode.replace(/\s+/g, '_'));
+      if (anchorObj) {
+        box.setFromObject(anchorObj);
+        if (!box.isEmpty()) {
+          // Keep the bookshelf label clear of Gengar perched on top
+          const yAnchor = item.id === 'books' ? box.max.y - 0.22 : box.max.y + 0.04;
+          const zAnchor =
+            item.id === 'books' ? box.max.z + 0.08 : (box.min.z + box.max.z) * 0.5;
+          anchors.set(
+            item.id,
+            new THREE.Vector3((box.min.x + box.max.x) * 0.5, yAnchor, zAnchor),
+          );
+        }
+      }
+    }
+    labelAnchors.current = anchors;
+
     setSceneReady(true);
 
     return () => {
@@ -292,10 +320,7 @@ export function OfficeDiorama() {
     currentParallax.current.x += (targetOffsetX - currentParallax.current.x) * damp;
     currentParallax.current.y += (targetOffsetY - currentParallax.current.y) * damp;
 
-    // Shift look-at target slightly when desktop terminal drawer is open
-    const drawerShiftX = isOverlayOpen && size.width >= 1024 ? 0.52 : 0;
-    const lookTarget = HERO_CAM_TARGET.clone();
-    lookTarget.x += drawerShiftX;
+    const lookTarget = HERO_CAM_TARGET;
 
     const offset = HERO_CAM_POS.clone().sub(HERO_CAM_TARGET).multiplyScalar(responsiveZoom);
     const spherical = new THREE.Spherical().setFromVector3(offset);
@@ -309,6 +334,16 @@ export function OfficeDiorama() {
 
     camera.position.lerp(desiredPos, 1 - Math.exp(-delta * 6.0));
     camera.lookAt(lookTarget);
+
+    // Project 3D floating object labels into screen coordinates each frame
+    for (const [id, anchor] of labelAnchors.current.entries()) {
+      const el = labelElementsRef.current.get(id);
+      if (!el) continue;
+      projectedVec.copy(anchor).project(camera);
+      const x = ((projectedVec.x + 1) * 0.5) * size.width;
+      const y = ((1 - projectedVec.y) * 0.5) * size.height;
+      el.style.transform = `translate(${x}px, ${y}px)`;
+    }
 
     // 2. Pokemon easter egg bounce (Porygon + Gengar celebrate together!)
     if (pokemonBounceTick !== lastPokemonTick.current) {
@@ -387,10 +422,11 @@ export function OfficeDiorama() {
     setHoveredId(null);
   };
 
-  const activateTarget = (id: InteractionId) => {
+  const activateTarget = (id: InteractionId, origin?: { x: number; y: number }) => {
     const target = INTERACTIONS[id];
     if (target.kind === 'route' && target.href) {
       setTouchPreviewId(null);
+      if (origin) rememberPanelOrigin(target.href, origin);
       router.push(target.href as '/works' | '/about' | '/books' | '/uses');
     } else if (target.kind === 'external' && target.href) {
       setTouchPreviewId(null);
@@ -416,7 +452,7 @@ export function OfficeDiorama() {
       }
     }
 
-    activateTarget(hit);
+    activateTarget(hit, { x: e.clientX, y: e.clientY });
   };
 
   return (

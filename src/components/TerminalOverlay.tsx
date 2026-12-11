@@ -1,94 +1,211 @@
 'use client';
 
-import { X } from 'lucide-react';
-import { type ReactNode, useEffect } from 'react';
-import { Link, useRouter } from 'waku';
-import { INTERACTIONS, type InteractionId, ROUTE_LINKS } from '../scene/interactions';
+import {
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+  type SyntheticEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import { useRouter } from 'waku';
+import { INTERACTIONS, type InteractionId } from '../scene/interactions';
+import { type ScreenPoint, useStage } from '../scene/StageContext';
+
+interface TypedTitleProps {
+  id: string;
+  text: string;
+}
+
+function TypedTitle({ id, text }: TypedTitleProps) {
+  const [length, setLength] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    if (mq.matches) {
+      setLength(text.length);
+      return;
+    }
+
+    const startTime = performance.now();
+    const delayMs = 180;
+    const msPerChar = 42;
+    let raf = 0;
+
+    const tick = (now: number) => {
+      const elapsed = now - startTime - delayMs;
+      const next = elapsed <= 0 ? 0 : Math.min(text.length, Math.floor(elapsed / msPerChar) + 1);
+      setLength(next);
+      if (next < text.length) {
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [text]);
+
+  const shownLength = reducedMotion ? text.length : length;
+
+  return (
+    <span id={id} className="min-w-0 flex-1 truncate text-xl">
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {text.slice(0, shownLength)}
+        <span className="pixel-blink ml-0.5 inline-block h-[1em] w-[0.5em] translate-y-[0.14em] bg-campfire" />
+      </span>
+    </span>
+  );
+}
+
+function useMoreBelow(scrollRef: React.RefObject<HTMLDivElement | null>): boolean {
+  const [more, setMore] = useState(false);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => {
+      setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 12);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    el.addEventListener('scroll', update, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener('scroll', update);
+    };
+  }, [scrollRef]);
+
+  return more;
+}
 
 interface TerminalOverlayProps {
   section: Extract<InteractionId, 'works' | 'about' | 'books' | 'uses'>;
   children: ReactNode;
 }
 
+/**
+ * Centered RPG/pixel-art modal panel inspired by craftz.dog:
+ * 9-slice pixel border, DotGothic16 typewriter title bar, stepped pop-in/out from the
+ * clicked 3D object's screen position, and blinking ▼ scroll-more indicator.
+ */
 export function TerminalOverlay({ section, children }: TerminalOverlayProps) {
   const router = useRouter();
+  const { panelOriginRef } = useStage();
   const meta = INTERACTIONS[section];
 
+  const [origin] = useState<ScreenPoint | null>(() => {
+    const saved = panelOriginRef.current;
+    if (saved && saved.path === meta.href) {
+      return saved.point;
+    }
+    return null;
+  });
+
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [isClosing, setIsClosing] = useState(false);
+  const titleId = useId();
+  const isMoreBelow = useMoreBelow(contentRef);
+
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        router.push('/');
-      }
+    panelOriginRef.current = null;
+  }, [panelOriginRef]);
+
+  useEffect(() => {
+    contentRef.current?.scrollTo({ top: 0 });
+  }, [section]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      contentRef.current?.focus();
+    }
+  }, []);
+
+  const close = useCallback(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || isClosing) return;
+    setIsClosing(true);
+    dialog.setAttribute('data-closing', '');
+
+    const finish = () => {
+      if (dialog.open) dialog.close();
+      router.push('/');
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [router]);
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.setTimeout(finish, reduced ? 150 : 170);
+  }, [isClosing, router]);
+
+  const onCancel = (e: SyntheticEvent<HTMLDialogElement>) => {
+    e.preventDefault();
+    close();
+  };
+
+  const onBackdropClick = (e: MouseEvent<HTMLDialogElement>) => {
+    if (e.target === e.currentTarget) {
+      close();
+    }
+  };
+
+  const originStyle: CSSProperties | undefined = origin
+    ? ({
+        '--panel-origin-x': `${origin.x}px`,
+        '--panel-origin-y': `${origin.y}px`,
+      } as CSSProperties)
+    : undefined;
 
   return (
-    <div
-      className="fixed inset-0 z-30 flex items-end justify-start bg-[#040711]/35 p-3 pt-16 pb-16 backdrop-blur-[2px] sm:items-center sm:p-6 lg:p-10"
-      onClick={() => router.push('/')}
-      role="dialog"
-      aria-modal="true"
-      aria-label={meta.label}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      data-panel
+      style={originStyle}
+      onCancel={onCancel}
+      onClick={onBackdropClick}
+      className="terminal-panel fixed inset-0 z-30 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 text-stone-100 open:flex open:items-center open:justify-center sm:p-8"
     >
-      <section
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-slate-700/70 bg-[#070b18]/90 shadow-[0_24px_80px_rgba(0,0,0,0.72)] backdrop-blur-xl"
-      >
-        {/* Terminal chrome header */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-800/90 bg-slate-900/75 px-4 py-2.5">
-          <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => router.push('/')}
-                aria-label="Close panel"
-                className="h-3 w-3 rounded-full bg-rose-500/85 transition hover:bg-rose-400"
-              />
-              <span className="h-3 w-3 rounded-full bg-amber-400/75" />
-              <span className="h-3 w-3 rounded-full bg-emerald-400/75" />
-            </div>
-            <p className="truncate font-mono text-xs text-slate-300">
-              <span className="text-slate-500">renan@arch:~$</span>{' '}
-              <span style={{ color: meta.accent }}>{meta.command}</span>
-            </p>
-          </div>
-
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1 rounded-md border border-slate-700/70 bg-slate-900/80 px-2 py-1 font-mono text-[11px] text-slate-400 transition hover:border-slate-500 hover:text-white"
+      <div className="pixel-box relative flex h-full w-full flex-col sm:h-[min(100%,46rem)] sm:max-w-3xl lg:h-[min(100%,54rem)] lg:max-w-4xl">
+        {/* Pixel-art terminal title bar */}
+        <div className="flex shrink-0 items-center gap-3 border-b-4 border-night-sky px-5 py-3 font-pixel text-campfire">
+          <TypedTitle key={meta.panelTitle} id={titleId} text={meta.panelTitle} />
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={close}
+            className="-mr-1 grid size-8 shrink-0 place-items-center font-pixel text-2xl leading-none text-campfire outline-none hover:bg-campfire hover:text-night-sky focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-campfire"
           >
-            <span>esc</span>
-            <X className="h-3 w-3" />
-          </Link>
+            ×
+          </button>
         </div>
 
-        {/* Route switcher tabs */}
-        <div className="flex items-center gap-1 border-b border-slate-800/70 bg-[#060914]/60 px-4 py-1.5 font-mono text-[11px]">
-          {ROUTE_LINKS.map((tab) => {
-            const active = tab.id === section;
-            return (
-              <Link
-                key={tab.id}
-                to={tab.href}
-                className={`rounded px-2 py-0.5 transition ${
-                  active
-                    ? 'bg-slate-800 text-amber-200'
-                    : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
-                }`}
-              >
-                {tab.label}.mdx
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* Scrollable MDX content body */}
-        <div className="terminal-scroll overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
+        {/* Scrollable warm editorial content */}
+        <div
+          ref={contentRef}
+          tabIndex={-1}
+          className="terminal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-6 pb-12 outline-none sm:px-10"
+        >
           <article className="mdx-prose">{children}</article>
         </div>
-      </section>
-    </div>
+
+        {/* Blinking RPG scroll-more indicator */}
+        {isMoreBelow && (
+          <span
+            aria-hidden
+            className="more-below-marker pixel-blink pointer-events-none absolute right-4 bottom-2 font-pixel leading-none text-campfire"
+          >
+            ▼
+          </span>
+        )}
+      </div>
+    </dialog>
   );
 }

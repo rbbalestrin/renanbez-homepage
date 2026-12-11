@@ -46,7 +46,7 @@ function StaticFallback({ message }: { message?: string }) {
 }
 
 export function DioramaCanvas() {
-  const { isSceneReady } = useStage();
+  const { isSceneReady, setSceneFailed } = useStage();
   const [mounted, setMounted] = useState(false);
   const [webglAvailable, setWebglAvailable] = useState(true);
 
@@ -55,11 +55,15 @@ export function DioramaCanvas() {
     try {
       const testCanvas = document.createElement('canvas');
       const ctx = testCanvas.getContext('webgl2') || testCanvas.getContext('webgl');
-      if (!ctx) setWebglAvailable(false);
+      if (!ctx) {
+        setWebglAvailable(false);
+        setSceneFailed(true);
+      }
     } catch {
       setWebglAvailable(false);
+      setSceneFailed(true);
     }
-  }, []);
+  }, [setSceneFailed]);
 
   if (!mounted) {
     return <StaticFallback />;

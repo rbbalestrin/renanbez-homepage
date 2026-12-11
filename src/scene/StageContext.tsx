@@ -5,10 +5,17 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
+  type MutableRefObject,
   type ReactNode,
 } from 'react';
 import type { InteractionId } from './interactions';
+
+export interface ScreenPoint {
+  x: number;
+  y: number;
+}
 
 interface StageContextValue {
   hoveredId: InteractionId | null;
@@ -26,6 +33,13 @@ interface StageContextValue {
   triggerPokemonEgg: () => void;
   isSceneReady: boolean;
   setSceneReady: (ready: boolean) => void;
+  sceneFailed: boolean;
+  setSceneFailed: (failed: boolean) => void;
+  /** Screen coordinates of the object that opened the current panel */
+  panelOriginRef: MutableRefObject<{ path: string; point: ScreenPoint } | null>;
+  rememberPanelOrigin: (path: string, point: ScreenPoint) => void;
+  /** DOM map for 3D-projected floating labels above each interactive object */
+  labelElementsRef: MutableRefObject<Map<InteractionId, HTMLElement>>;
 }
 
 const StageContext = createContext<StageContextValue | null>(null);
@@ -39,6 +53,14 @@ export function StageProvider({ children }: { children: ReactNode }) {
   const [coffeeBurstTick, setCoffeeBurstTick] = useState(0);
   const [pokemonBounceTick, setPokemonBounceTick] = useState(0);
   const [isSceneReady, setSceneReady] = useState(false);
+  const [sceneFailed, setSceneFailed] = useState(false);
+
+  const panelOriginRef = useRef<{ path: string; point: ScreenPoint } | null>(null);
+  const labelElementsRef = useRef<Map<InteractionId, HTMLElement>>(new Map());
+
+  const rememberPanelOrigin = useCallback((path: string, point: ScreenPoint) => {
+    panelOriginRef.current = { path, point };
+  }, []);
 
   const flashEggPreview = useCallback((id: InteractionId) => {
     setActiveEggPreview(id);
@@ -74,6 +96,11 @@ export function StageProvider({ children }: { children: ReactNode }) {
       triggerPokemonEgg,
       isSceneReady,
       setSceneReady,
+      sceneFailed,
+      setSceneFailed,
+      panelOriginRef,
+      rememberPanelOrigin,
+      labelElementsRef,
     }),
     [
       hoveredId,
@@ -86,6 +113,8 @@ export function StageProvider({ children }: { children: ReactNode }) {
       triggerCoffeeEgg,
       triggerPokemonEgg,
       isSceneReady,
+      sceneFailed,
+      rememberPanelOrigin,
     ],
   );
 

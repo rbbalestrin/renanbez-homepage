@@ -3,6 +3,9 @@
 import type { ReactNode } from 'react';
 import { DioramaCanvas } from '../scene/DioramaCanvas';
 import { StageProvider } from '../scene/StageContext';
+import { ActionBar } from './ActionBar';
+import { DioramaTextLinks } from './DioramaTextLinks';
+import { ObjectLabels } from './ObjectLabels';
 import { StageHud } from './StageHud';
 
 export function StageShell({ children }: { children: ReactNode }) {
@@ -14,10 +17,19 @@ export function StageShell({ children }: { children: ReactNode }) {
           <DioramaCanvas />
         </div>
 
-        {/* Minimal persistent HUD */}
+        {/* 3D-tracked floating object labels */}
+        <ObjectLabels />
+
+        {/* Keyboard & fallback accessible links */}
+        <DioramaTextLinks />
+
+        {/* Minimal craftz.dog-style header & copyright footer */}
         <StageHud />
 
-        {/* Route-specific terminal overlay panels */}
+        {/* Touch-only slide-up pixel action bar */}
+        <ActionBar />
+
+        {/* Centered pixel-art RPG terminal dialog overlays */}
         <main className="relative z-30">{children}</main>
       </div>
     </StageProvider>
