@@ -4,8 +4,7 @@ import { ALL_INTERACTIONS, type InteractionId } from '../scene/interactions';
 import { useStage } from '../scene/StageContext';
 
 /**
- * One floating label per interactive object, positioned in screen space by OfficeDiorama
- * and revealed cleanly while its object is hovered.
+ * Floating object label matching craftz.dog's exact clean rounded-full Nunito pill.
  */
 export function ObjectLabels() {
   const { hoveredId, labelElementsRef } = useStage();
@@ -30,7 +29,7 @@ export function ObjectLabels() {
           >
             <span
               data-object-label={item.id}
-              className={`block -translate-x-1/2 -translate-y-[calc(100%+0.55rem)] rounded-full bg-stone-950/85 px-4 py-1.5 font-pixel text-base whitespace-nowrap text-stone-50 shadow-lg ring-1 ring-campfire/40 backdrop-blur-sm transition-opacity duration-150 ${
+              className={`block -translate-x-1/2 -translate-y-[calc(100%+0.5rem)] rounded-full bg-stone-950/80 px-4 py-1.5 text-lg font-bold whitespace-nowrap text-stone-50 shadow-lg transition-opacity duration-150 ${
                 isShown ? 'opacity-100' : 'opacity-0'
               }`}
             >

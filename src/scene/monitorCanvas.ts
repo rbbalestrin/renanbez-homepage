@@ -9,97 +9,69 @@ interface ScreenDynamicState {
   pokemonClicks: number;
 }
 
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
+const NIGHT_SKY = '#263361';
+const DEEP_NAVY = '#0f162e';
+const CAMPFIRE = '#f6c56b';
 
-function drawBaseFrame(
+function drawPixelFrame(
   ctx: CanvasRenderingContext2D,
-  accent: string,
-  command: string,
+  title: string,
   badge: string,
 ) {
-  // Deep obsidian background with subtle directional tint
+  // Deep twilight-indigo screen background matching craftz.dog palette
   const bg = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  bg.addColorStop(0, '#070b18');
-  bg.addColorStop(0.55, '#0b1224');
-  bg.addColorStop(1, '#10142a');
+  bg.addColorStop(0, '#0d1329');
+  bg.addColorStop(0.55, '#172042');
+  bg.addColorStop(1, '#101833');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-  // Accent radial wash on the right
-  const glow = ctx.createRadialGradient(WIDTH * 0.82, HEIGHT * 0.45, 20, WIDTH * 0.82, HEIGHT * 0.45, 360);
-  glow.addColorStop(0, `${accent}33`);
-  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  // Warm subtle campfire glow wash in the bottom-right
+  const glow = ctx.createRadialGradient(WIDTH * 0.85, HEIGHT * 0.8, 10, WIDTH * 0.85, HEIGHT * 0.8, 380);
+  glow.addColorStop(0, 'rgba(246, 197, 107, 0.16)');
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-  // Subtle CRT scanlines for crisp retro-terminal texture
+  // Subtle pixel grid scanlines
   ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
   for (let y = 0; y < HEIGHT; y += 6) {
     ctx.fillRect(0, y, WIDTH, 2);
   }
 
-  // Outer terminal window chrome
-  drawRoundedRect(ctx, 24, 22, WIDTH - 48, HEIGHT - 44, 14);
-  ctx.strokeStyle = `${accent}66`;
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  // Stepped pixel-art outer border (craftz.dog .pixel-box style)
+  const p = 6;
+  ctx.fillStyle = CAMPFIRE;
+  ctx.fillRect(24 + p, 20, WIDTH - 48 - 2 * p, p); // top
+  ctx.fillRect(24 + p, HEIGHT - 20 - p, WIDTH - 48 - 2 * p, p); // bottom
+  ctx.fillRect(24, 20 + p, p, HEIGHT - 40 - 2 * p); // left
+  ctx.fillRect(WIDTH - 24 - p, 20 + p, p, HEIGHT - 40 - 2 * p); // right
 
-  // Top titlebar
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-  ctx.fillRect(26, 24, WIDTH - 52, 46);
+  // Inner night-sky divider under title bar
+  ctx.fillStyle = NIGHT_SKY;
+  ctx.fillRect(30, 82, WIDTH - 60, 6);
 
-  // Traffic dots
-  const dots = ['#ef4444', '#f59e0b', '#22c55e'];
-  dots.forEach((color, idx) => {
-    ctx.beginPath();
-    ctx.arc(52 + idx * 22, 47, 6.5, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-  });
+  // Title bar text + blinking block cursor
+  ctx.font = '700 28px "DotGothic16", ui-monospace, Menlo, monospace';
+  ctx.fillStyle = CAMPFIRE;
+  ctx.fillText(title, 52, 64);
+  const titleWidth = ctx.measureText(title).width;
+  ctx.fillRect(58 + titleWidth, 40, 14, 26);
 
-  // Command prompt in titlebar
-  ctx.font = '600 21px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fillText(`renan@arch:~$ ${command}`, 132, 54);
-
-  // Right status pill
-  drawRoundedRect(ctx, WIDTH - 236, 33, 194, 28, 6);
-  ctx.fillStyle = `${accent}26`;
-  ctx.fill();
-  ctx.strokeStyle = `${accent}88`;
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  ctx.font = '700 16px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillStyle = accent;
+  // Right status chip
+  ctx.fillStyle = NIGHT_SKY;
+  ctx.fillRect(WIDTH - 246, 36, 194, 34);
+  ctx.font = '700 18px "DotGothic16", ui-monospace, Menlo, monospace';
+  ctx.fillStyle = CAMPFIRE;
   ctx.textAlign = 'center';
-  ctx.fillText(badge, WIDTH - 139, 53);
+  ctx.fillText(badge, WIDTH - 149, 59);
   ctx.textAlign = 'left';
 }
 
-function drawFooterHint(ctx: CanvasRenderingContext2D, accent: string, text: string) {
-  ctx.font = '600 20px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillStyle = accent;
-  ctx.fillText(`▸ ${text}`, 58, HEIGHT - 48);
+function drawFooter(ctx: CanvasRenderingContext2D, text: string) {
+  ctx.font = '700 20px "DotGothic16", ui-monospace, Menlo, monospace';
+  ctx.fillStyle = CAMPFIRE;
+  ctx.fillText(`▶ ${text}`, 52, HEIGHT - 44);
 }
 
 function paintScreen(
@@ -108,198 +80,189 @@ function paintScreen(
   state: ScreenDynamicState,
 ) {
   const target = INTERACTIONS[id];
-  const { accent, command } = target;
 
   switch (id) {
     case 'works': {
-      drawBaseFrame(ctx, accent, command, 'INTERNAL /WORKS');
-      ctx.font = '800 54px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillText('SELECTED WORKS', 58, 146);
+      drawPixelFrame(ctx, target.panelTitle, 'WORKS');
+      ctx.font = '800 50px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#fafaf9';
+      ctx.fillText('Works & Projects', 52, 152);
 
-      ctx.font = '500 24px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillText('Products, interfaces, 3D craft & side quests.', 58, 186);
-
-      const items: readonly (readonly [string, string, string])[] = [
-        ['01', 'Apta', 'Agency & ERP craft'],
-        ['02', 'renanbez.com', '3D Voxel Diorama · Waku + R3F'],
-        ['03', 'Pokemon Album Sprite', 'Sprite tool & generator'],
-        ['04', 'Falconia', 'Interactive web experiment'],
+      const cards: readonly (readonly [string, string, string])[] = [
+        ['Apta', 'Product & ERP', 'Now'],
+        ['renanbez.com', '3D Voxel Diorama', '2026'],
+        ['Pokemon Sprite', 'Album Art Toy', 'Side'],
+        ['Falconia', 'Web Experiment', 'Lab'],
       ];
-      items.forEach(([num, title, desc], i) => {
+      cards.forEach(([title, sub, tag], i) => {
         const col = i % 2;
         const row = Math.floor(i / 2);
-        const x = 58 + col * 460;
-        const y = 216 + row * 70;
-        drawRoundedRect(ctx, x, y, 434, 56, 8);
-        ctx.fillStyle = 'rgba(255,255,255,0.05)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(148,163,184,0.22)';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        const x = 52 + col * 468;
+        const y = 186 + row * 82;
+        ctx.fillStyle = 'rgba(38, 51, 97, 0.42)';
+        ctx.fillRect(x, y, 444, 68);
+        ctx.strokeStyle = NIGHT_SKY;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x, y, 444, 68);
 
-        ctx.font = '700 18px "JetBrains Mono", ui-monospace, Menlo, monospace';
-        ctx.fillStyle = accent;
-        ctx.fillText(num, x + 16, y + 34);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillText(title, x + 54, y + 26);
-        ctx.font = '400 15px "JetBrains Mono", ui-monospace, Menlo, monospace';
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText(desc, x + 54, y + 46);
+        ctx.font = '700 24px "Nunito", system-ui, sans-serif';
+        ctx.fillStyle = '#fafaf9';
+        ctx.fillText(title, x + 18, y + 32);
+        ctx.font = '400 18px "Nunito", system-ui, sans-serif';
+        ctx.fillStyle = '#d6d3d1';
+        ctx.fillText(sub, x + 18, y + 56);
+
+        ctx.fillStyle = DEEP_NAVY;
+        ctx.fillRect(x + 356, y + 18, 72, 30);
+        ctx.font = '700 16px "DotGothic16", ui-monospace, monospace';
+        ctx.fillStyle = CAMPFIRE;
+        ctx.textAlign = 'center';
+        ctx.fillText(tag, x + 392, y + 39);
+        ctx.textAlign = 'left';
       });
-      drawFooterHint(ctx, accent, 'CLICK MONITOR OR KEYBOARD TO OPEN /WORKS');
+      drawFooter(ctx, 'CLICK MONITOR OR KEYBOARD TO OPEN ~/works');
       break;
     }
 
     case 'about': {
-      drawBaseFrame(ctx, accent, command, 'INTERNAL /ABOUT');
-      ctx.font = '800 54px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillText('RENAN BEZ', 58, 146);
+      drawPixelFrame(ctx, target.panelTitle, 'ABOUT');
+      ctx.font = '800 52px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#fafaf9';
+      ctx.fillText('Renan Bez', 52, 154);
 
-      ctx.font = '500 24px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillText('Just a guy looking to code, play Pokemon, live & learn.', 58, 186);
+      ctx.font = '400 24px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#d6d3d1';
+      ctx.fillText('Developer from Brazil · Coding since 2016 · vim & arch, btw', 52, 194);
 
-      const stats: readonly (readonly [string, string])[] = [
-        ['ORIGIN', 'Brazil · Coding since 2016'],
-        ['ROBOTICS', '2× National Robotics Champion'],
-        ['DEGREE', 'Computer Science (8/8)'],
-        ['DAILY', 'vim & arch, btw · coffee addicted'],
+      const rows: readonly (readonly [string, string])[] = [
+        ['Robotics', '2x National Robotics Champion'],
+        ['Degree', 'Computer Science (8/8)'],
+        ['Pokemon', 'Pokemon Champions GM2 → Champion'],
+        ['I ♥', 'Books, Cinema, Retro Tech, Homelab, Coffee'],
       ];
-      stats.forEach(([k, v], i) => {
-        const y = 232 + i * 34;
-        ctx.font = '700 20px "JetBrains Mono", ui-monospace, Menlo, monospace';
-        ctx.fillStyle = accent;
-        ctx.fillText(k.padEnd(10, ' '), 58, y);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillText(v, 200, y);
+      rows.forEach(([k, v], i) => {
+        const y = 244 + i * 34;
+        ctx.font = '700 20px "DotGothic16", ui-monospace, monospace';
+        ctx.fillStyle = CAMPFIRE;
+        ctx.fillText(k, 52, y);
+        ctx.font = '400 21px "Nunito", system-ui, sans-serif';
+        ctx.fillStyle = '#f5f5f4';
+        ctx.fillText(v, 196, y);
       });
-      drawFooterHint(ctx, accent, 'CLICK MACBOOK TO OPEN /ABOUT');
+      drawFooter(ctx, 'CLICK MACBOOK TO OPEN ~/about');
       break;
     }
 
     case 'books': {
-      drawBaseFrame(ctx, accent, command, 'INTERNAL /BOOKS');
-      ctx.font = '800 54px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#fef3c7';
-      ctx.fillText('READING LOG', 58, 146);
+      drawPixelFrame(ctx, target.panelTitle, 'READING LOG');
+      ctx.font = '800 48px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#fafaf9';
+      ctx.fillText('Books', 52, 148);
 
-      // Highlighted current book card
-      drawRoundedRect(ctx, 58, 174, 590, 174, 12);
-      ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      ctx.fillStyle = 'rgba(38, 51, 97, 0.45)';
+      ctx.fillRect(52, 174, 596, 172);
+      ctx.strokeStyle = CAMPFIRE;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(52, 174, 596, 172);
 
-      ctx.font = '700 18px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#fbbf24';
-      ctx.fillText('CURRENTLY ON THE DESK', 82, 208);
-      ctx.font = '800 34px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#fffbeb';
-      ctx.fillText('Four Thousand Weeks', 82, 254);
-      ctx.font = '500 21px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#fde68a';
-      ctx.fillText('Oliver Burkeman · Time Management for Mortals', 82, 290);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = '500 18px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillText('Notes, ratings & book reviews inside /books', 82, 326);
+      ctx.font = '700 18px "DotGothic16", ui-monospace, monospace';
+      ctx.fillStyle = CAMPFIRE;
+      ctx.fillText('ON THE DESK RIGHT NOW', 76, 208);
+      ctx.font = '800 34px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#fafaf9';
+      ctx.fillText('Four Thousand Weeks', 76, 254);
+      ctx.font = '400 22px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#d6d3d1';
+      ctx.fillText('Oliver Burkeman · Time Management for Mortals', 76, 290);
+      ctx.fillStyle = '#a8a29e';
+      ctx.fillText('Notes & reviews inside ~/books', 76, 324);
 
-      // Mini book spines graphic on right
-      const spines = ['#d97706', '#dc2626', '#2563eb', '#16a34a', '#9333ea', '#eab308'];
+      const spines = ['#f6c56b', '#d97706', '#dc2626', '#3b82f6', '#22c55e', '#a855f7'];
       spines.forEach((c, i) => {
         const bx = 686 + i * 44;
-        const bh = 136 + ((i * 19) % 34);
-        drawRoundedRect(ctx, bx, 348 - bh, 34, bh, 4);
+        const bh = 136 + ((i * 21) % 34);
         ctx.fillStyle = c;
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.25)';
-        ctx.fillRect(bx + 6, 348 - bh + 18, 22, 6);
+        ctx.fillRect(bx, 346 - bh, 34, bh);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+        ctx.fillRect(bx + 6, 346 - bh + 18, 22, 6);
       });
-      drawFooterHint(ctx, accent, 'CLICK BOOKSHELF OR BOOK TO OPEN /BOOKS');
+      drawFooter(ctx, 'CLICK BOOKSHELF OR DESK BOOK TO OPEN ~/books');
       break;
     }
 
     case 'uses': {
-      drawBaseFrame(ctx, accent, command, 'INTERNAL /USES');
-      ctx.font = '800 54px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#ecfeff';
-      ctx.fillText('DESK, AUDIO & LAB', 58, 146);
+      drawPixelFrame(ctx, target.panelTitle, 'SETUP');
+      ctx.font = '800 48px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#fafaf9';
+      ctx.fillText('Desk, Audio & Homelab', 52, 150);
 
       const gear: readonly (readonly [string, string])[] = [
-        ['DISPLAY', '45" Curved Ultrawide OLED'],
-        ['INPUT', 'Split Mechanical Keeb (Top-Left Knob) + Wireless Mouse'],
-        ['AUDIO', 'Audiophile Over-Ear Cans on Dual Desk Stands'],
-        ['LAB', '3U Mini Homelab Rack · Self-Hosted Services'],
-        ['RETRO', 'Nintendo 3DS & DS Lite · Arch Linux + Neovim'],
+        ['Display', '45" Curved Ultrawide (Tower of Babel)'],
+        ['Input', 'Split Mechanical Keeb + Wireless White Mouse'],
+        ['Audio', 'Dual Audiophile Over-Ear Cans on Stands'],
+        ['Homelab', '3U Mini Rack running self-hosted services'],
+        ['Retro', 'Nintendo 3DS · DS Lite · Neovim & Arch Linux'],
       ];
       gear.forEach(([k, v], i) => {
-        const y = 200 + i * 34;
-        ctx.font = '700 19px "JetBrains Mono", ui-monospace, Menlo, monospace';
-        ctx.fillStyle = accent;
-        ctx.fillText(k.padEnd(9, ' '), 58, y);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillText(v, 184, y);
+        const y = 202 + i * 34;
+        ctx.font = '700 20px "DotGothic16", ui-monospace, monospace';
+        ctx.fillStyle = CAMPFIRE;
+        ctx.fillText(k, 52, y);
+        ctx.font = '400 21px "Nunito", system-ui, sans-serif';
+        ctx.fillStyle = '#f5f5f4';
+        ctx.fillText(v, 190, y);
       });
-      drawFooterHint(ctx, accent, 'CLICK HEADPHONES OR HOMELAB TO OPEN /USES');
+      drawFooter(ctx, 'CLICK HEADPHONES OR HOMELAB TO OPEN ~/uses');
       break;
     }
 
     case 'substack': {
-      drawBaseFrame(ctx, accent, command, 'EXTERNAL ↗');
-      // Substack orange icon block
-      drawRoundedRect(ctx, 58, 108, 86, 86, 14);
+      drawPixelFrame(ctx, target.panelTitle, 'EXTERNAL ↗');
       ctx.fillStyle = '#ff6719';
-      ctx.fill();
+      ctx.fillRect(52, 118, 84, 84);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(78, 128, 46, 8);
-      ctx.fillRect(78, 144, 46, 8);
+      ctx.fillRect(70, 136, 48, 8);
+      ctx.fillRect(70, 152, 48, 8);
       ctx.beginPath();
-      ctx.moveTo(78, 160);
-      ctx.lineTo(124, 160);
-      ctx.lineTo(124, 184);
-      ctx.lineTo(101, 171);
-      ctx.lineTo(78, 184);
+      ctx.moveTo(70, 168);
+      ctx.lineTo(118, 168);
+      ctx.lineTo(118, 192);
+      ctx.lineTo(94, 179);
+      ctx.lineTo(70, 192);
       ctx.closePath();
       ctx.fill();
 
-      ctx.font = '800 52px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#fff7ed';
-      ctx.fillText('SUBSTACK', 170, 150);
-      ctx.font = '600 26px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#fb923c';
-      ctx.fillText('renanbez.substack.com ↗', 170, 188);
+      ctx.font = '800 50px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#fafaf9';
+      ctx.fillText('Substack', 162, 158);
+      ctx.font = '700 24px "DotGothic16", ui-monospace, monospace';
+      ctx.fillStyle = CAMPFIRE;
+      ctx.fillText('renanbez.substack.com ↗', 162, 196);
 
-      ctx.font = '500 24px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillText('Long-form writing about engineering, books, games & craft.', 58, 260);
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillText('Opens in a new browser tab.', 58, 298);
-      drawFooterHint(ctx, accent, 'CLICK YELLOW NOTEBOOK TO READ ON SUBSTACK ↗');
+      ctx.font = '400 24px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#e7e5e4';
+      ctx.fillText('Essays and notes about engineering, books, games & craft.', 52, 264);
+      drawFooter(ctx, 'CLICK YELLOW NOTEBOOK TO VISIT SUBSTACK ↗');
       break;
     }
 
     case 'letterboxd': {
-      drawBaseFrame(ctx, accent, command, 'EXTERNAL ↗');
-      // Letterboxd 3 circles
+      drawPixelFrame(ctx, target.panelTitle, 'EXTERNAL ↗');
       const lDots = ['#ff8000', '#00e054', '#40bcf4'];
       lDots.forEach((c, idx) => {
         ctx.beginPath();
-        ctx.arc(84 + idx * 36, 146, 22, 0, Math.PI * 2);
+        ctx.arc(78 + idx * 36, 152, 21, 0, Math.PI * 2);
         ctx.fillStyle = c;
         ctx.fill();
       });
 
-      ctx.font = '800 52px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#f0fdf4';
-      ctx.fillText('LETTERBOXD', 208, 154);
-      ctx.font = '600 25px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#4ade80';
-      ctx.fillText('letterboxd.com/rbbalestrin ↗', 208, 190);
+      ctx.font = '800 50px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#fafaf9';
+      ctx.fillText('Letterboxd', 202, 158);
+      ctx.font = '700 23px "DotGothic16", ui-monospace, monospace';
+      ctx.fillStyle = CAMPFIRE;
+      ctx.fillText('letterboxd.com/rbbalestrin ↗', 202, 194);
 
-      // 6 poster tiles
       const films: readonly (readonly [string, string])[] = [
         ['DUNE', '#d97706'],
         ['ORBIT', '#0284c7'],
@@ -309,88 +272,78 @@ function paintScreen(
         ['TIDE', '#0d9488'],
       ];
       films.forEach(([film, color], i) => {
-        const x = 58 + i * 152;
-        drawRoundedRect(ctx, x, 224, 136, 118, 8);
-        ctx.fillStyle = `${color}33`;
-        ctx.fill();
-        ctx.strokeStyle = `${color}aa`;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
+        const x = 52 + i * 154;
+        ctx.fillStyle = 'rgba(38, 51, 97, 0.45)';
+        ctx.fillRect(x, 224, 138, 120);
+        ctx.strokeStyle = NIGHT_SKY;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x, 224, 138, 120);
         ctx.fillStyle = color;
-        ctx.fillRect(x + 14, 240, 108, 56);
-        ctx.font = '700 20px "JetBrains Mono", ui-monospace, Menlo, monospace';
-        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(x + 12, 236, 114, 62);
+        ctx.font = '700 20px "DotGothic16", ui-monospace, monospace';
+        ctx.fillStyle = '#fafaf9';
         ctx.textAlign = 'center';
-        ctx.fillText(film, x + 68, 326);
+        ctx.fillText(film, x + 69, 328);
         ctx.textAlign = 'left';
       });
-      drawFooterHint(ctx, accent, 'CLICK POSTERS TO OPEN LETTERBOXD ↗');
+      drawFooter(ctx, 'CLICK POSTERS TO VISIT LETTERBOXD ↗');
       break;
     }
 
     case 'pokemon': {
-      drawBaseFrame(ctx, accent, command, 'EASTER EGG ★');
-      ctx.font = '800 50px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#ffe4e6';
-      ctx.fillText('POKEMON CHAMPIONS', 58, 146);
+      drawPixelFrame(ctx, target.panelTitle, 'EASTER EGG ★');
+      ctx.font = '800 48px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#fafaf9';
+      ctx.fillText('Pokemon Champions', 52, 152);
 
-      // Rank pill
-      drawRoundedRect(ctx, 58, 174, 340, 62, 10);
-      ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
-      ctx.fill();
-      ctx.strokeStyle = '#fb7185';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.font = '800 30px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#fda4af';
-      ctx.fillText('PEAK: GM2  →  CHAMP', 80, 215);
+      ctx.fillStyle = NIGHT_SKY;
+      ctx.fillRect(52, 178, 368, 54);
+      ctx.strokeStyle = CAMPFIRE;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(52, 178, 368, 54);
+      ctx.font = '700 28px "DotGothic16", ui-monospace, monospace';
+      ctx.fillStyle = CAMPFIRE;
+      ctx.fillText('PEAK: GM2  →  CHAMPION', 74, 214);
 
-      ctx.font = '600 24px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillText('Desk squad: Porygon (L-corner) + Gengar (Bookcase)', 58, 282);
-      ctx.fillStyle = '#c4b5fd';
+      ctx.font = '400 24px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#e7e5e4';
       const msg =
         state.pokemonClicks > 0
           ? `Gengar used Shadow Ball! Porygon used Tri Attack! (×${state.pokemonClicks})`
-          : 'Click Porygon or Gengar to wake the duo up.';
-      ctx.fillText(msg, 58, 322);
-      drawFooterHint(ctx, accent, 'EASTER EGG · ROAD TO POKEMON CHAMPION');
+          : 'Desk squad: Porygon + Gengar. Click either plush to cheer!';
+      ctx.fillText(msg, 52, 286);
+      drawFooter(ctx, 'ROAD TO POKEMON CHAMPION');
       break;
     }
 
     case 'coffee': {
-      drawBaseFrame(ctx, accent, command, 'EASTER EGG ☕');
-      ctx.font = '800 54px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#ffedd5';
-      ctx.fillText('COFFEE ADDICTED', 58, 148);
+      drawPixelFrame(ctx, target.panelTitle, 'EASTER EGG');
+      ctx.font = '800 48px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#fafaf9';
+      ctx.fillText('Coffee Addicted', 52, 152);
 
-      ctx.font = '600 26px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#fdba74';
+      ctx.font = '400 25px "Nunito", system-ui, sans-serif';
+      ctx.fillStyle = '#e7e5e4';
       const cups = state.coffeeRefills;
       ctx.fillText(
         cups === 0
-          ? 'Fresh dark roast steaming on the right wing.'
+          ? 'Fresh pour steaming on the right wing.'
           : `Refills poured this session: ${cups} cup${cups > 1 ? 's' : ''}`,
-        58,
+        52,
         204,
       );
 
-      // Caffeine meter
-      ctx.font = '700 20px "JetBrains Mono", ui-monospace, Menlo, monospace';
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillText('CAFFEINE LEVEL', 58, 266);
-      drawRoundedRect(ctx, 58, 282, 540, 36, 8);
-      ctx.fillStyle = 'rgba(255,255,255,0.08)';
-      ctx.fill();
+      ctx.font = '700 20px "DotGothic16", ui-monospace, monospace';
+      ctx.fillStyle = CAMPFIRE;
+      ctx.fillText('CAFFEINE LEVEL', 52, 262);
+      ctx.fillStyle = NIGHT_SKY;
+      ctx.fillRect(52, 278, 540, 36);
       const fillRatio = Math.min(1, 0.35 + cups * 0.16);
-      drawRoundedRect(ctx, 62, 286, Math.max(40, 532 * fillRatio), 28, 6);
-      ctx.fillStyle = '#f97316';
-      ctx.fill();
-      ctx.fillStyle = '#fff7ed';
-      ctx.fillText(`${Math.round(fillRatio * 100)}%`, 616, 308);
-
-      drawFooterHint(ctx, accent, 'CLICK MUG FOR A FRESH POUR & STEAM BURST');
+      ctx.fillStyle = CAMPFIRE;
+      ctx.fillRect(58, 284, Math.max(40, 528 * fillRatio), 24);
+      ctx.fillStyle = '#fafaf9';
+      ctx.fillText(`${Math.round(fillRatio * 100)}%`, 612, 304);
+      drawFooter(ctx, 'CLICK MUG FOR A FRESH POUR');
       break;
     }
   }
@@ -424,7 +377,6 @@ export class MonitorPreviewBank {
     texture.anisotropy = 8;
     texture.needsUpdate = true;
 
-    // Clean older dynamic entries for coffee/pokemon so memory stays bounded
     if (id === 'coffee' || id === 'pokemon') {
       for (const [k, tex] of this.cache.entries()) {
         if (k.startsWith(`${id}:`)) {

@@ -15,12 +15,7 @@ import { useRouter } from 'waku';
 import { INTERACTIONS, type InteractionId } from '../scene/interactions';
 import { type ScreenPoint, useStage } from '../scene/StageContext';
 
-interface TypedTitleProps {
-  id: string;
-  text: string;
-}
-
-function TypedTitle({ id, text }: TypedTitleProps) {
+function TypedTitle({ id, text }: { id: string; text: string }) {
   const [length, setLength] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -33,8 +28,8 @@ function TypedTitle({ id, text }: TypedTitleProps) {
     }
 
     const startTime = performance.now();
-    const delayMs = 180;
-    const msPerChar = 42;
+    const delayMs = 200;
+    const msPerChar = 45;
     let raf = 0;
 
     const tick = (now: number) => {
@@ -52,11 +47,11 @@ function TypedTitle({ id, text }: TypedTitleProps) {
   const shownLength = reducedMotion ? text.length : length;
 
   return (
-    <span id={id} className="min-w-0 flex-1 truncate text-xl">
+    <span id={id} className="min-w-0 flex-1 truncate">
       <span className="sr-only">{text}</span>
       <span aria-hidden>
         {text.slice(0, shownLength)}
-        <span className="pixel-blink ml-0.5 inline-block h-[1em] w-[0.5em] translate-y-[0.14em] bg-campfire" />
+        <span className="pixel-blink ml-0.5 inline-block h-[1em] w-[0.5em] translate-y-[0.15em] bg-campfire" />
       </span>
     </span>
   );
@@ -91,9 +86,8 @@ interface TerminalOverlayProps {
 }
 
 /**
- * Centered RPG/pixel-art modal panel inspired by craftz.dog:
- * 9-slice pixel border, DotGothic16 typewriter title bar, stepped pop-in/out from the
- * clicked 3D object's screen position, and blinking ▼ scroll-more indicator.
+ * Exact craftz.dog terminal panel: centered pixel-box <dialog>, DotGothic16 typewriter
+ * title bar, border-b-4 border-night-sky divider, Nunito text-lg content, and blinking ▼.
  */
 export function TerminalOverlay({ section, children }: TerminalOverlayProps) {
   const router = useRouter();
@@ -173,30 +167,27 @@ export function TerminalOverlay({ section, children }: TerminalOverlayProps) {
       onClick={onBackdropClick}
       className="terminal-panel fixed inset-0 z-30 m-0 h-dvh max-h-none w-full max-w-none bg-transparent p-0 text-stone-100 open:flex open:items-center open:justify-center sm:p-8"
     >
-      <div className="pixel-box relative flex h-full w-full flex-col sm:h-[min(100%,46rem)] sm:max-w-3xl lg:h-[min(100%,54rem)] lg:max-w-4xl">
-        {/* Pixel-art terminal title bar */}
+      <div className="pixel-box relative flex h-full w-full flex-col sm:h-[min(100%,48rem)] sm:max-w-3xl lg:h-[min(100%,60rem)] lg:max-w-5xl">
         <div className="flex shrink-0 items-center gap-3 border-b-4 border-night-sky px-5 py-3 font-pixel text-campfire">
           <TypedTitle key={meta.panelTitle} id={titleId} text={meta.panelTitle} />
           <button
             type="button"
             aria-label="Close"
             onClick={close}
-            className="-mr-1 grid size-8 shrink-0 place-items-center font-pixel text-2xl leading-none text-campfire outline-none hover:bg-campfire hover:text-night-sky focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-campfire"
+            className="-mr-1 grid size-8 shrink-0 place-items-center font-pixel text-xl leading-none outline-none hover:bg-campfire hover:text-night-sky focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-campfire"
           >
             ×
           </button>
         </div>
 
-        {/* Scrollable warm editorial content */}
         <div
           ref={contentRef}
           tabIndex={-1}
-          className="terminal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-6 pb-12 outline-none sm:px-10"
+          className="terminal-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-6 pb-12 text-lg outline-none sm:px-10"
         >
-          <article className="mdx-prose">{children}</article>
+          <div>{children}</div>
         </div>
 
-        {/* Blinking RPG scroll-more indicator */}
         {isMoreBelow && (
           <span
             aria-hidden
