@@ -1,20 +1,37 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { DioramaCanvas } from '../scene/DioramaCanvas';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { StageProvider } from '../scene/StageContext';
 import { ActionBar } from './ActionBar';
 import { DioramaTextLinks } from './DioramaTextLinks';
 import { ObjectLabels } from './ObjectLabels';
 import { StageHud } from './StageHud';
 
+const LazyDioramaCanvas = lazy(() =>
+  import('../scene/DioramaCanvas').then((m) => ({ default: m.DioramaCanvas })),
+);
+
+function InstantStill() {
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-[#060914]">
+      <img
+        src="/images/diorama-fallback.png"
+        alt="Renan Bez nighttime 3D voxel home office diorama"
+        className="h-full w-full object-contain opacity-90"
+      />
+    </div>
+  );
+}
+
 export function StageShell({ children }: { children: ReactNode }) {
   return (
     <StageProvider>
       <div className="relative h-dvh w-screen overflow-hidden bg-[#060914] select-none">
-        {/* Persistent full-screen 3D stage */}
+        {/* Persistent full-screen 3D stage (code-split so initial still paints instantly) */}
         <div className="fixed inset-0 z-0">
-          <DioramaCanvas />
+          <Suspense fallback={<InstantStill />}>
+            <LazyDioramaCanvas />
+          </Suspense>
         </div>
 
         {/* 3D-tracked floating object labels */}

@@ -13,6 +13,22 @@ export default async function RootLayout({ children }: RootLayoutProps) {
         content="Renan Bez — nighttime 3D voxel home office diorama, works, books, and uses."
       />
       <meta name="theme-color" content="#060914" />
+      <meta property="og:type" content="website" />
+      <meta property="og:title" content="Renan Bez" />
+      <meta
+        property="og:description"
+        content="Nighttime 3D voxel home office diorama — works, books, uses, and side quests."
+      />
+      <meta property="og:image" content="/images/diorama-fallback.png" />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content="Renan Bez" />
+      <meta
+        name="twitter:description"
+        content="Nighttime 3D voxel home office diorama — works, books, uses, and side quests."
+      />
+      <meta name="twitter:image" content="/images/diorama-fallback.png" />
+      <link rel="icon" type="image/png" href="/favicon.png" />
+      <link rel="apple-touch-icon" href="/favicon.png" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
       <link

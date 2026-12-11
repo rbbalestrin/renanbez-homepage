@@ -4,6 +4,8 @@
 import type { PathsForPages, GetConfigResponse, SearchCodecsForPages } from 'waku/router';
 
 // prettier-ignore
+import type { getConfig as File_404_getConfig } from './pages/404';
+// prettier-ignore
 import type { getConfig as File_About_getConfig } from './pages/about';
 // prettier-ignore
 import type { getConfig as File_Books_getConfig } from './pages/books';
@@ -18,6 +20,7 @@ import type { getConfig as File_Layout_getConfig } from './pages/_layout';
 
 // prettier-ignore
 type Page =
+| ({ path: '/404' } & GetConfigResponse<typeof File_404_getConfig>)
 | ({ path: '/about' } & GetConfigResponse<typeof File_About_getConfig>)
 | ({ path: '/books' } & GetConfigResponse<typeof File_Books_getConfig>)
 | ({ path: '/' } & GetConfigResponse<typeof File_Index_getConfig>)

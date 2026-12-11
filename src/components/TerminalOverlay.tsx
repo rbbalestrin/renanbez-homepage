@@ -82,6 +82,7 @@ function useMoreBelow(scrollRef: React.RefObject<HTMLDivElement | null>): boolea
 
 interface TerminalOverlayProps {
   section: Extract<InteractionId, 'works' | 'about' | 'books' | 'uses'>;
+  titleOverride?: string;
   children: ReactNode;
 }
 
@@ -89,10 +90,11 @@ interface TerminalOverlayProps {
  * Exact craftz.dog terminal panel: centered pixel-box <dialog>, DotGothic16 typewriter
  * title bar, border-b-4 border-night-sky divider, Nunito text-lg content, and blinking ▼.
  */
-export function TerminalOverlay({ section, children }: TerminalOverlayProps) {
+export function TerminalOverlay({ section, titleOverride, children }: TerminalOverlayProps) {
   const router = useRouter();
   const { panelOriginRef } = useStage();
   const meta = INTERACTIONS[section];
+  const titleText = titleOverride ?? meta.panelTitle;
 
   const [origin] = useState<ScreenPoint | null>(() => {
     const saved = panelOriginRef.current;
@@ -169,7 +171,7 @@ export function TerminalOverlay({ section, children }: TerminalOverlayProps) {
     >
       <div className="pixel-box relative flex h-full w-full flex-col sm:h-[min(100%,48rem)] sm:max-w-3xl lg:h-[min(100%,60rem)] lg:max-w-5xl">
         <div className="flex shrink-0 items-center gap-3 border-b-4 border-night-sky px-5 py-3 font-pixel text-campfire">
-          <TypedTitle key={meta.panelTitle} id={titleId} text={meta.panelTitle} />
+          <TypedTitle key={titleText} id={titleId} text={titleText} />
           <button
             type="button"
             aria-label="Close"
