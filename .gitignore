@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+.vercel/
+.waku/
+
+# Blender backups & private reference photos
+*.blend1
+*.blend2
+resources/reference/
+blender/renders/
+
+# Scratch / OS / Editor
+.DS_Store
+.scratch/
+*.log
+.env
+.env.*
+!.env.example
