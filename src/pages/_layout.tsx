@@ -19,16 +19,20 @@ export default async function RootLayout({ children }: RootLayoutProps) {
         property="og:description"
         content="Nighttime 3D voxel home office diorama — works, books, uses, and side quests."
       />
-      <meta property="og:image" content="/images/diorama-fallback.png" />
+      <meta property="og:image" content="/images/diorama-og.jpg" />
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content="Renan Bez" />
       <meta
         name="twitter:description"
         content="Nighttime 3D voxel home office diorama — works, books, uses, and side quests."
       />
-      <meta name="twitter:image" content="/images/diorama-fallback.png" />
+      <meta name="twitter:image" content="/images/diorama-og.jpg" />
       <link rel="icon" type="image/png" href="/favicon.png" />
       <link rel="apple-touch-icon" href="/favicon.png" />
+      {/* Preload 3D model and Draco WASM immediately in parallel with JS (zero waterfall) */}
+      <link rel="preload" href="/models/office_diorama.glb" as="fetch" crossOrigin="anonymous" />
+      <link rel="preload" href="/draco/draco_wasm_wrapper.js" as="fetch" crossOrigin="anonymous" />
+      <link rel="preload" href="/draco/draco_decoder.wasm" as="fetch" crossOrigin="anonymous" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
       <link

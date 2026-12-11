@@ -1,9 +1,10 @@
 'use client';
 
 import { lazy, Suspense, type ReactNode } from 'react';
-import { StageProvider } from '../scene/StageContext';
+import { StageProvider, useStage } from '../scene/StageContext';
 import { ActionBar } from './ActionBar';
 import { DioramaTextLinks } from './DioramaTextLinks';
+import { LoadingIndicator } from './LoadingIndicator';
 import { ObjectLabels } from './ObjectLabels';
 import { StageHud } from './StageHud';
 
@@ -11,15 +12,24 @@ const LazyDioramaCanvas = lazy(() =>
   import('../scene/DioramaCanvas').then((m) => ({ default: m.DioramaCanvas })),
 );
 
-function InstantStill() {
+function StageViewport() {
+  const { isSceneReady, sceneFailed } = useStage();
+
   return (
-    <div className="flex h-full w-full items-center justify-center bg-[#060914]">
-      <img
-        src="/images/diorama-fallback.png"
-        alt="Renan Bez nighttime 3D voxel home office diorama"
-        className="h-full w-full object-contain opacity-90"
-      />
-    </div>
+    <>
+      <div
+        data-diorama-status={sceneFailed ? 'failed' : isSceneReady ? 'ready' : 'loading'}
+        className={`fixed inset-0 z-0 transition-opacity duration-500 ease-out motion-reduce:transition-none ${
+          isSceneReady || sceneFailed ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        <Suspense fallback={null}>
+          <LazyDioramaCanvas />
+        </Suspense>
+      </div>
+
+      {!isSceneReady && !sceneFailed && <LoadingIndicator />}
+    </>
   );
 }
 
@@ -27,12 +37,8 @@ export function StageShell({ children }: { children: ReactNode }) {
   return (
     <StageProvider>
       <div className="relative h-dvh w-screen overflow-hidden bg-[#060914] select-none">
-        {/* Persistent full-screen 3D stage (code-split so initial still paints instantly) */}
-        <div className="fixed inset-0 z-0">
-          <Suspense fallback={<InstantStill />}>
-            <LazyDioramaCanvas />
-          </Suspense>
-        </div>
+        {/* Persistent full-screen 3D stage with craftz.dog pixel LoadingIndicator */}
+        <StageViewport />
 
         {/* 3D-tracked floating object labels */}
         <ObjectLabels />

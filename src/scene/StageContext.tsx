@@ -10,6 +10,7 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from 'react';
+import type { Mesh } from 'three';
 import type { InteractionId } from './interactions';
 
 export interface ScreenPoint {
@@ -40,6 +41,8 @@ interface StageContextValue {
   rememberPanelOrigin: (path: string, point: ScreenPoint) => void;
   /** DOM map for 3D-projected floating labels above each interactive object */
   labelElementsRef: MutableRefObject<Map<InteractionId, HTMLElement>>;
+  /** Interactive outline mesh groups registered by OfficeDiorama for the Outline pass */
+  outlineMeshesRef: MutableRefObject<Map<InteractionId, Mesh[]>>;
 }
 
 const StageContext = createContext<StageContextValue | null>(null);
@@ -57,6 +60,7 @@ export function StageProvider({ children }: { children: ReactNode }) {
 
   const panelOriginRef = useRef<{ path: string; point: ScreenPoint } | null>(null);
   const labelElementsRef = useRef<Map<InteractionId, HTMLElement>>(new Map());
+  const outlineMeshesRef = useRef<Map<InteractionId, Mesh[]>>(new Map());
 
   const rememberPanelOrigin = useCallback((path: string, point: ScreenPoint) => {
     panelOriginRef.current = { path, point };
@@ -101,6 +105,7 @@ export function StageProvider({ children }: { children: ReactNode }) {
       panelOriginRef,
       rememberPanelOrigin,
       labelElementsRef,
+      outlineMeshesRef,
     }),
     [
       hoveredId,

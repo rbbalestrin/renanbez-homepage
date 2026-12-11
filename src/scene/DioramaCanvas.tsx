@@ -1,23 +1,35 @@
 'use client';
 
-import { Canvas } from '@react-three/fiber';
-import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
-import { Component, Suspense, type ReactNode, useEffect, useState } from 'react';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { Bloom, EffectComposer, Outline, Vignette } from '@react-three/postprocessing';
+import type { OutlineEffect } from 'postprocessing';
+import { Component, Suspense, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { useRouter } from 'waku';
+import { ALL_INTERACTIONS, type InteractionId, interactionFromPathname } from './interactions';
 import { OfficeDiorama } from './OfficeDiorama';
+import { createShineSchedule, resolveEdgeGlow } from './shineSchedule';
 import { useStage } from './StageContext';
 
+const ALL_IDS = ALL_INTERACTIONS.map((i) => i.id);
+const EDGE_COLOR = 0xf6c56b;
+const MAX_EDGE_STRENGTH = 4.2;
+
 class WebGLErrorBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
+  { onError: () => void; fallback: ReactNode; children: ReactNode },
   { hasError: boolean }
 > {
-  constructor(props: { fallback: ReactNode; children: ReactNode }) {
+  constructor(props: { onError: () => void; fallback: ReactNode; children: ReactNode }) {
     super(props);
     this.state = { hasError: false };
   }
 
   static getDerivedStateFromError() {
     return { hasError: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
   }
 
   render() {
@@ -28,25 +40,81 @@ class WebGLErrorBoundary extends Component<
   }
 }
 
-function StaticFallback({ message }: { message?: string }) {
+/**
+ * Drives the craftz.dog golden outer-edge outline directly inside useFrame
+ * (zero React re-renders): hovers glow steadily, and while idle one clickable
+ * object briefly shines every ~8.5s to hint interactivity.
+ */
+function PostEffects() {
+  const router = useRouter();
+  const { hoveredId, touchPreviewId, outlineMeshesRef } = useStage();
+  const outlineRef = useRef<OutlineEffect | null>(null);
+  const easedHighlights = useMemo(
+    () => new Map<InteractionId, number>(ALL_IDS.map((id) => [id, 0])),
+    [],
+  );
+  const schedule = useMemo(() => createShineSchedule(ALL_IDS), []);
+  const lastSelectionId = useRef<InteractionId | null>(null);
+
+  const isPanelOpen = interactionFromPathname(router.path) !== null;
+  const highlightedId = hoveredId ?? touchPreviewId;
+
+  useFrame((state, rawDelta) => {
+    const effect = outlineRef.current;
+    if (!effect) return;
+
+    const delta = Math.min(rawDelta, 0.05);
+    const step = 1 - Math.exp(-delta * 14);
+    for (const id of ALL_IDS) {
+      const target = id === highlightedId && !isPanelOpen ? 1 : 0;
+      const cur = easedHighlights.get(id) ?? 0;
+      const next = cur + (target - cur) * step;
+      easedHighlights.set(id, next < 0.004 && target === 0 ? 0 : next);
+    }
+
+    const idleShine = schedule.step(state.clock.elapsedTime);
+    const glow = resolveEdgeGlow(easedHighlights, idleShine, isPanelOpen);
+
+    if (glow.id !== lastSelectionId.current) {
+      lastSelectionId.current = glow.id;
+      const meshes = glow.id ? (outlineMeshesRef.current.get(glow.id) ?? []) : [];
+      effect.selection.set(meshes);
+    }
+    effect.edgeStrength = glow.intensity * MAX_EDGE_STRENGTH;
+  });
+
+  return (
+    <EffectComposer multisampling={0} autoClear={false}>
+      <Outline
+        ref={outlineRef}
+        visibleEdgeColor={EDGE_COLOR}
+        hiddenEdgeColor={EDGE_COLOR}
+        xRay={false}
+        blur
+        edgeStrength={0}
+        pulseSpeed={0}
+        resolutionScale={0.5}
+      />
+      <Bloom mipmapBlur luminanceThreshold={1.18} intensity={0.44} radius={0.62} />
+      <Vignette offset={0.28} darkness={0.48} />
+    </EffectComposer>
+  );
+}
+
+function StaticFallback() {
   return (
     <div className="relative flex h-full w-full items-center justify-center bg-[#060914]">
       <img
-        src="/images/diorama-fallback.png"
+        src="/images/diorama-fallback.webp"
         alt="Renan Bez nighttime 3D voxel home office diorama"
         className="h-full w-full object-contain"
       />
-      {message && (
-        <div className="pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 rounded-md border border-slate-700/60 bg-[#070b18]/85 px-3 py-1.5 font-mono text-xs text-slate-300 backdrop-blur">
-          {message}
-        </div>
-      )}
     </div>
   );
 }
 
 export function DioramaCanvas() {
-  const { isSceneReady, setSceneFailed } = useStage();
+  const { setHoveredId, setTouchPreviewId, setSceneFailed } = useStage();
   const [mounted, setMounted] = useState(false);
   const [webglAvailable, setWebglAvailable] = useState(true);
 
@@ -66,60 +134,44 @@ export function DioramaCanvas() {
   }, [setSceneFailed]);
 
   if (!mounted) {
-    return <StaticFallback />;
+    return null;
   }
 
   if (!webglAvailable) {
-    return <StaticFallback message="Static preview mode (WebGL unavailable)" />;
+    return <StaticFallback />;
   }
 
   return (
-    <div className="relative h-full w-full bg-[#060914]">
-      {/* Instant static still beneath the canvas that fades out seamlessly once 3D is live */}
-      <div
-        className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[#060914] transition-opacity duration-700 ${
-          isSceneReady ? 'opacity-0' : 'opacity-100'
-        }`}
+    <WebGLErrorBoundary
+      onError={() => setSceneFailed(true)}
+      fallback={<StaticFallback />}
+    >
+      <Canvas
+        shadows
+        dpr={[1, 1.5]}
+        camera={{
+          position: [3.9146, 6.2328, 9.3518],
+          fov: 19.64,
+          near: 0.1,
+          far: 100,
+        }}
+        gl={{
+          antialias: true,
+          powerPreference: 'high-performance',
+          toneMapping: THREE.AgXToneMapping,
+          toneMappingExposure: 1.05,
+        }}
+        onPointerMissed={() => {
+          setHoveredId(null);
+          setTouchPreviewId(null);
+        }}
       >
-        <img
-          src="/images/diorama-fallback.png"
-          alt="Loading 3D office diorama"
-          className="h-full w-full object-contain opacity-90"
-        />
-      </div>
-
-      <WebGLErrorBoundary fallback={<StaticFallback message="Switched to static view" />}>
-        <Canvas
-          shadows
-          dpr={[1, 2]}
-          camera={{
-            position: [3.9146, 6.2328, 9.3518],
-            fov: 19.64,
-            near: 0.1,
-            far: 100,
-          }}
-          gl={{
-            antialias: true,
-            powerPreference: 'high-performance',
-            toneMapping: THREE.AgXToneMapping,
-            toneMappingExposure: 1.05,
-          }}
-        >
-          <color attach="background" args={['#060914']} />
-          <Suspense fallback={null}>
-            <OfficeDiorama />
-            <EffectComposer multisampling={4}>
-              <Bloom
-                mipmapBlur
-                luminanceThreshold={1.18}
-                intensity={0.44}
-                radius={0.62}
-              />
-              <Vignette offset={0.28} darkness={0.48} />
-            </EffectComposer>
-          </Suspense>
-        </Canvas>
-      </WebGLErrorBoundary>
-    </div>
+        <color attach="background" args={['#060914']} />
+        <Suspense fallback={null}>
+          <OfficeDiorama />
+          <PostEffects />
+        </Suspense>
+      </Canvas>
+    </WebGLErrorBoundary>
   );
 }

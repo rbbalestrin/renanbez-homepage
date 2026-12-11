@@ -18,7 +18,7 @@ const FEATURED_WORKS: readonly WorkItem[] = [
     eyebrow: '3D Voxel Diorama',
     years: '2026',
     href: 'https://github.com/rbbalestrin/renanbez-homepage',
-    image: '/images/diorama-fallback.png',
+    image: '/images/diorama-fallback.webp',
     summary:
       'Nighttime 3D voxel home office modeled in Blender and rendered live in React Three Fiber on Waku, Tailwind CSS, and MDX.',
   },
