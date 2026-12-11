@@ -8,12 +8,12 @@ import * as THREE from 'three';
 import { useRouter } from 'waku';
 import { ALL_INTERACTIONS, type InteractionId, interactionFromPathname } from './interactions';
 import { OfficeDiorama } from './OfficeDiorama';
-import { createShineSchedule, resolveEdgeGlow } from './shineSchedule';
 import { useStage } from './StageContext';
 
 const ALL_IDS = ALL_INTERACTIONS.map((i) => i.id);
 const EDGE_COLOR = 0xf6c56b;
 const MAX_EDGE_STRENGTH = 4.2;
+const VISIBLE_HIGHLIGHT = 0.01;
 
 class WebGLErrorBoundary extends Component<
   { onError: () => void; fallback: ReactNode; children: ReactNode },
@@ -41,9 +41,8 @@ class WebGLErrorBoundary extends Component<
 }
 
 /**
- * Drives the craftz.dog golden outer-edge outline directly inside useFrame
- * (zero React re-renders): hovers glow steadily, and while idle one clickable
- * object briefly shines every ~8.5s to hint interactivity.
+ * Drives the golden outer-edge outline directly inside useFrame (zero React re-renders):
+ * objects glow ONLY while hovered or tapped (no idle blinking).
  */
 function PostEffects() {
   const router = useRouter();
@@ -53,34 +52,39 @@ function PostEffects() {
     () => new Map<InteractionId, number>(ALL_IDS.map((id) => [id, 0])),
     [],
   );
-  const schedule = useMemo(() => createShineSchedule(ALL_IDS), []);
   const lastSelectionId = useRef<InteractionId | null>(null);
 
   const isPanelOpen = interactionFromPathname(router.path) !== null;
   const highlightedId = hoveredId ?? touchPreviewId;
 
-  useFrame((state, rawDelta) => {
+  useFrame((_, rawDelta) => {
     const effect = outlineRef.current;
     if (!effect) return;
 
     const delta = Math.min(rawDelta, 0.05);
     const step = 1 - Math.exp(-delta * 14);
+    let bestId: InteractionId | null = null;
+    let bestVal = 0;
+
     for (const id of ALL_IDS) {
       const target = id === highlightedId && !isPanelOpen ? 1 : 0;
       const cur = easedHighlights.get(id) ?? 0;
       const next = cur + (target - cur) * step;
-      easedHighlights.set(id, next < 0.004 && target === 0 ? 0 : next);
+      const clamped = next < 0.004 && target === 0 ? 0 : next;
+      easedHighlights.set(id, clamped);
+      if (clamped > bestVal) {
+        bestVal = clamped;
+        bestId = id;
+      }
     }
 
-    const idleShine = schedule.step(state.clock.elapsedTime);
-    const glow = resolveEdgeGlow(easedHighlights, idleShine, isPanelOpen);
-
-    if (glow.id !== lastSelectionId.current) {
-      lastSelectionId.current = glow.id;
-      const meshes = glow.id ? (outlineMeshesRef.current.get(glow.id) ?? []) : [];
+    const activeId = bestVal > VISIBLE_HIGHLIGHT ? bestId : null;
+    if (activeId !== lastSelectionId.current) {
+      lastSelectionId.current = activeId;
+      const meshes = activeId ? (outlineMeshesRef.current.get(activeId) ?? []) : [];
       effect.selection.set(meshes);
     }
-    effect.edgeStrength = glow.intensity * MAX_EDGE_STRENGTH;
+    effect.edgeStrength = activeId ? bestVal * MAX_EDGE_STRENGTH : 0;
   });
 
   return (
