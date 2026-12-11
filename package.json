@@ -1,0 +1,37 @@
+{
+  "name": "renanbez-homepage",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "waku dev",
+    "build": "waku build",
+    "start": "waku start",
+    "typecheck": "tsc --noEmit",
+    "typegen": "waku router typegen"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "hono": "^4.13.17",
+    "lucide-react": "^1.90.0",
+    "postprocessing": "^6.39.6",
+    "react": "~19.3.1",
+    "react-dom": "~19.3.1",
+    "react-server-dom-webpack": "~19.3.1",
+    "three": "^0.187.0",
+    "waku": "1.0.0-rc.6"
+  },
+  "devDependencies": {
+    "@mdx-js/rollup": "^3.1.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/mdx": "^2.0.13",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.2.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "^6.0.3"
+  }
+}
