@@ -63,10 +63,8 @@ const PER_LIGHT_MULTIPLIER: Record<string, number> = {
   'Web Velvet rim': 1.25,
 };
 
-const ANIMATED_NODE_NAMES = new Set(['coffee_mug']);
-
 // Occluders stay raycastable so hovering the chair, desk, or decorative props blocks hidden items behind them
-const OCCLUDER_PREFIXES = ['Desk', 'Task chair', 'Task_chair', 'gengar_plush', 'headphones_stand'];
+const OCCLUDER_PREFIXES = ['Desk', 'Task chair', 'Task_chair', 'gengar_plush', 'headphones_stand', 'coffee_mug'];
 const isOccluder = (name: string) => OCCLUDER_PREFIXES.some((p) => name.startsWith(p));
 
 useGLTF.preload(MODEL_URL, DRACO_PATH);
@@ -80,10 +78,6 @@ export function OfficeDiorama() {
     setHoveredId,
     touchPreviewId,
     setTouchPreviewId,
-    activeEggPreview,
-    coffeeRefills,
-    coffeeBurstTick,
-    triggerCoffeeEgg,
     setSceneReady,
     rememberPanelOrigin,
     labelElementsRef,
@@ -96,10 +90,6 @@ export function OfficeDiorama() {
   const idleBabelEmissiveRef = useRef<THREE.Texture | null>(null);
   const steamOriginRef = useRef<THREE.Vector3>(new THREE.Vector3(0.9438, 0.8786, -0.6171));
 
-  // References for interactive animations
-  const mugRef = useRef<THREE.Object3D | null>(null);
-  const basePositions = useRef<Map<THREE.Object3D, THREE.Vector3>>(new Map());
-  const baseRotations = useRef<Map<THREE.Object3D, THREE.Euler>>(new Map());
   const labelAnchors = useRef<Map<InteractionId, THREE.Vector3>>(new Map());
   const nodeAnchors = useRef<Map<string, THREE.Vector3>>(new Map());
   const activeAnchorNodeRef = useRef<Map<InteractionId, string>>(new Map());
@@ -109,9 +99,6 @@ export function OfficeDiorama() {
   const scratchDesired = useMemo(() => new THREE.Vector3(), []);
   const scratchSpherical = useMemo(() => new THREE.Spherical(), []);
   const scratchProjected = useMemo(() => new THREE.Vector3(), []);
-
-  const coffeeAnimRef = useRef(0);
-  const lastCoffeeTick = useRef(coffeeBurstTick);
 
   // Camera parallax state
   const pointerTarget = useRef({ x: 0, y: 0 });
@@ -189,41 +176,23 @@ export function OfficeDiorama() {
         steamOriginRef.current.copy(worldPos);
       }
 
-      if (obj.name === 'coffee_mug') {
-        mugRef.current = obj;
-        if (!basePositions.current.has(obj)) {
-          basePositions.current.set(obj, obj.position.clone());
-          baseRotations.current.set(obj, obj.rotation.clone());
-        }
-      }
-
       if (obj instanceof THREE.Mesh) {
         const interactionId = resolveInteractionFromObject(obj);
         const isSteamProxy =
           obj.name === 'Steam hit area' || obj.name === 'Steam_hit_area';
 
         if (interactionId) {
-          if (!isSteamProxy) {
-            const list = groupedOutlines.get(interactionId) ?? [];
-            list.push(obj);
-            groupedOutlines.set(interactionId, list);
-          }
-        } else if (!isOccluder(obj.name) && !(obj.parent && isOccluder(obj.parent.name))) {
-          // Background geometry (walls, floor, rug, plinth, window) skips raycasting
+          const list = groupedOutlines.get(interactionId) ?? [];
+          list.push(obj);
+          groupedOutlines.set(interactionId, list);
+        } else if (isSteamProxy || (!isOccluder(obj.name) && !(obj.parent && isOccluder(obj.parent.name)))) {
+          // Background geometry and invisible steam proxy skip raycasting
           obj.raycast = NOOP_RAYCAST;
         }
 
         // Freeze static mesh matrices so Three.js skips redundant per-frame matrix math
-        let isAnimatedChild = ANIMATED_NODE_NAMES.has(obj.name);
-        let p = obj.parent;
-        while (p && !isAnimatedChild) {
-          if (ANIMATED_NODE_NAMES.has(p.name)) isAnimatedChild = true;
-          p = p.parent;
-        }
-        if (!isAnimatedChild) {
-          obj.updateMatrix();
-          obj.matrixAutoUpdate = false;
-        }
+        obj.updateMatrix();
+        obj.matrixAutoUpdate = false;
 
         obj.castShadow = !isSteamProxy;
         obj.receiveShadow = !isSteamProxy;
@@ -332,7 +301,7 @@ export function OfficeDiorama() {
   }, [gl, gltf.scene, outlineMeshesRef, previewBank, setSceneReady]);
 
   const displayedPreviewId: InteractionId | null =
-    hoveredId ?? touchPreviewId ?? activeEggPreview ?? activeRouteId;
+    hoveredId ?? touchPreviewId ?? activeRouteId;
 
   useEffect(() => {
     const mat = screenMatRef.current;
@@ -346,14 +315,12 @@ export function OfficeDiorama() {
       return;
     }
 
-    const previewTex = previewBank.getTexture(displayedPreviewId, {
-      coffeeRefills,
-    });
+    const previewTex = previewBank.getTexture(displayedPreviewId);
     mat.map = previewTex;
     mat.emissiveMap = previewTex;
     mat.emissiveIntensity = 1.42;
     mat.needsUpdate = true;
-  }, [displayedPreviewId, coffeeRefills, previewBank]);
+  }, [displayedPreviewId, previewBank]);
 
   useEffect(() => {
     document.body.style.cursor = hoveredId && !isPanelOpen ? 'pointer' : 'auto';
@@ -390,7 +357,7 @@ export function OfficeDiorama() {
     camera.position.lerp(scratchDesired, 1 - Math.exp(-delta * 6.0));
     camera.lookAt(HERO_CAM_TARGET);
 
-    // 2. Always keep all 8 floating label anchors projected (tracking the exact hovered prop!)
+    // 2. Always keep all floating label anchors projected (tracking the exact hovered prop!)
     if (!isPanelOpen) {
       for (const [id, fallbackAnchor] of labelAnchors.current.entries()) {
         const el = labelElementsRef.current.get(id);
@@ -401,25 +368,6 @@ export function OfficeDiorama() {
         const x = (scratchProjected.x + 1) * 0.5 * size.width;
         const y = (1 - scratchProjected.y) * 0.5 * size.height;
         el.style.transform = `translate(${x}px, ${y}px)`;
-      }
-    }
-
-    // 3. Coffee mug playful wiggle on click
-    if (coffeeBurstTick !== lastCoffeeTick.current) {
-      lastCoffeeTick.current = coffeeBurstTick;
-      coffeeAnimRef.current = 1.0;
-    }
-    if (coffeeAnimRef.current > 0) {
-      coffeeAnimRef.current = Math.max(0, coffeeAnimRef.current - delta * 1.6);
-      const mug = mugRef.current;
-      if (mug) {
-        const basePos = basePositions.current.get(mug);
-        const baseRot = baseRotations.current.get(mug);
-        if (basePos && baseRot) {
-          const c = coffeeAnimRef.current;
-          mug.position.set(basePos.x, basePos.y + Math.sin(c * Math.PI) * 0.025, basePos.z);
-          mug.rotation.set(baseRot.x, baseRot.y, baseRot.z + Math.sin(c * Math.PI * 4) * c * 0.12);
-        }
       }
     }
   });
@@ -471,16 +419,14 @@ export function OfficeDiorama() {
 
   const activateTarget = (id: InteractionId, origin?: { x: number; y: number }) => {
     const target = INTERACTIONS[id];
-    if (target.kind === 'route' && target.href) {
+    if (target.kind === 'route') {
       setTouchPreviewId(null);
       setHoveredId(null);
       if (origin) rememberPanelOrigin(target.href, origin);
       router.push(target.href as '/works' | '/about' | '/books' | '/uses');
-    } else if (target.kind === 'external' && target.href) {
+    } else if (target.kind === 'external') {
       setTouchPreviewId(null);
       window.open(target.href, '_blank', 'noopener,noreferrer');
-    } else if (id === 'coffee') {
-      triggerCoffeeEgg();
     }
   };
 
@@ -491,11 +437,9 @@ export function OfficeDiorama() {
     if (!hit) return;
 
     const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
-    if (isCoarsePointer && INTERACTIONS[hit].kind !== 'easter-egg') {
-      if (touchPreviewId !== hit) {
-        setTouchPreviewId(hit);
-        return;
-      }
+    if (isCoarsePointer && touchPreviewId !== hit) {
+      setTouchPreviewId(hit);
+      return;
     }
 
     activateTarget(hit, { x: e.clientX, y: e.clientY });
@@ -516,11 +460,7 @@ export function OfficeDiorama() {
 
       <MoonlightShafts />
 
-      <CoffeeSteam
-        origin={steamOriginRef.current}
-        burstTick={coffeeBurstTick}
-        hovered={hoveredId === 'coffee'}
-      />
+      <CoffeeSteam origin={steamOriginRef.current} burstTick={0} hovered={false} />
     </group>
   );
 }

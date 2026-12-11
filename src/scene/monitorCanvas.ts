@@ -4,10 +4,6 @@ import { INTERACTIONS, type InteractionId } from './interactions';
 const WIDTH = 1024;
 const HEIGHT = 440; // ~2.33:1 matching the curved 45" monitor_screen geometry
 
-interface ScreenDynamicState {
-  coffeeRefills: number;
-}
-
 const NIGHT_SKY = '#263361';
 const DEEP_NAVY = '#0f162e';
 const CAMPFIRE = '#f6c56b';
@@ -73,11 +69,7 @@ function drawFooter(ctx: CanvasRenderingContext2D, text: string) {
   ctx.fillText(`▶ ${text}`, 52, HEIGHT - 44);
 }
 
-function paintScreen(
-  ctx: CanvasRenderingContext2D,
-  id: InteractionId,
-  state: ScreenDynamicState,
-) {
+function paintScreen(ctx: CanvasRenderingContext2D, id: InteractionId) {
   const target = INTERACTIONS[id];
 
   switch (id) {
@@ -288,47 +280,14 @@ function paintScreen(
       drawFooter(ctx, 'CLICK POSTERS TO VISIT LETTERBOXD ↗');
       break;
     }
-
-    case 'coffee': {
-      drawPixelFrame(ctx, target.panelTitle, 'EASTER EGG');
-      ctx.font = '800 48px "Nunito", system-ui, sans-serif';
-      ctx.fillStyle = '#fafaf9';
-      ctx.fillText('Coffee Addicted', 52, 152);
-
-      ctx.font = '400 25px "Nunito", system-ui, sans-serif';
-      ctx.fillStyle = '#e7e5e4';
-      const cups = state.coffeeRefills;
-      ctx.fillText(
-        cups === 0
-          ? 'Fresh pour steaming on the right wing.'
-          : `Refills poured this session: ${cups} cup${cups > 1 ? 's' : ''}`,
-        52,
-        204,
-      );
-
-      ctx.font = '700 20px "DotGothic16", ui-monospace, monospace';
-      ctx.fillStyle = CAMPFIRE;
-      ctx.fillText('CAFFEINE LEVEL', 52, 262);
-      ctx.fillStyle = NIGHT_SKY;
-      ctx.fillRect(52, 278, 540, 36);
-      const fillRatio = Math.min(1, 0.35 + cups * 0.16);
-      ctx.fillStyle = CAMPFIRE;
-      ctx.fillRect(58, 284, Math.max(40, 528 * fillRatio), 24);
-      ctx.fillStyle = '#fafaf9';
-      ctx.fillText(`${Math.round(fillRatio * 100)}%`, 612, 304);
-      drawFooter(ctx, 'CLICK MUG FOR A FRESH POUR');
-      break;
-    }
   }
 }
 
 export class MonitorPreviewBank {
-  private cache = new Map<string, THREE.CanvasTexture>();
+  private cache = new Map<InteractionId, THREE.CanvasTexture>();
 
-  getTexture(id: InteractionId, state: ScreenDynamicState): THREE.CanvasTexture {
-    const dynamicKey = id === 'coffee' ? `coffee:${state.coffeeRefills}` : id;
-
-    const existing = this.cache.get(dynamicKey);
+  getTexture(id: InteractionId): THREE.CanvasTexture {
+    const existing = this.cache.get(id);
     if (existing) return existing;
 
     const canvas = document.createElement('canvas');
@@ -336,7 +295,7 @@ export class MonitorPreviewBank {
     canvas.height = HEIGHT;
     const ctx = canvas.getContext('2d');
     if (ctx) {
-      paintScreen(ctx, id, state);
+      paintScreen(ctx, id);
     }
 
     const texture = new THREE.CanvasTexture(canvas);
@@ -345,16 +304,7 @@ export class MonitorPreviewBank {
     texture.anisotropy = 8;
     texture.needsUpdate = true;
 
-    if (id === 'coffee') {
-      for (const [k, tex] of this.cache.entries()) {
-        if (k.startsWith('coffee:')) {
-          tex.dispose();
-          this.cache.delete(k);
-        }
-      }
-    }
-
-    this.cache.set(dynamicKey, texture);
+    this.cache.set(id, texture);
     return texture;
   }
 

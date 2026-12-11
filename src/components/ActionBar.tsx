@@ -14,12 +14,7 @@ import { useStage } from '../scene/StageContext';
  */
 export function ActionBar() {
   const router = useRouter();
-  const {
-    touchPreviewId,
-    setTouchPreviewId,
-    isSceneReady,
-    triggerCoffeeEgg,
-  } = useStage();
+  const { touchPreviewId, setTouchPreviewId, isSceneReady } = useStage();
 
   const isPanelOpen = interactionFromPathname(router.path) !== null;
   const activeTarget = touchPreviewId ? INTERACTIONS[touchPreviewId] : null;
@@ -37,12 +32,10 @@ export function ActionBar() {
 
   const handleOpen = () => {
     setTouchPreviewId(null);
-    if (shownTarget.kind === 'route' && shownTarget.href) {
+    if (shownTarget.kind === 'route') {
       router.push(shownTarget.href as '/works' | '/about' | '/books' | '/uses');
-    } else if (shownTarget.kind === 'external' && shownTarget.href) {
+    } else {
       window.open(shownTarget.href, '_blank', 'noopener,noreferrer');
-    } else if (shownTarget.id === 'coffee') {
-      triggerCoffeeEgg();
     }
   };
 

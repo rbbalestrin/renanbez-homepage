@@ -24,11 +24,6 @@ interface StageContextValue {
   /** Mobile first-tap preview lock */
   touchPreviewId: InteractionId | null;
   setTouchPreviewId: (id: InteractionId | null) => void;
-  /** Temporary preview override when triggering an easter egg */
-  activeEggPreview: InteractionId | null;
-  coffeeRefills: number;
-  coffeeBurstTick: number;
-  triggerCoffeeEgg: () => void;
   isSceneReady: boolean;
   setSceneReady: (ready: boolean) => void;
   sceneFailed: boolean;
@@ -47,9 +42,6 @@ const StageContext = createContext<StageContextValue | null>(null);
 export function StageProvider({ children }: { children: ReactNode }) {
   const [hoveredId, setHoveredId] = useState<InteractionId | null>(null);
   const [touchPreviewId, setTouchPreviewId] = useState<InteractionId | null>(null);
-  const [activeEggPreview, setActiveEggPreview] = useState<InteractionId | null>(null);
-  const [coffeeRefills, setCoffeeRefills] = useState(0);
-  const [coffeeBurstTick, setCoffeeBurstTick] = useState(0);
   const [isSceneReady, setSceneReady] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
 
@@ -61,29 +53,12 @@ export function StageProvider({ children }: { children: ReactNode }) {
     panelOriginRef.current = { path, point };
   }, []);
 
-  const flashEggPreview = useCallback((id: InteractionId) => {
-    setActiveEggPreview(id);
-    window.setTimeout(() => {
-      setActiveEggPreview((current) => (current === id ? null : current));
-    }, 3600);
-  }, []);
-
-  const triggerCoffeeEgg = useCallback(() => {
-    setCoffeeRefills((c) => c + 1);
-    setCoffeeBurstTick((t) => t + 1);
-    flashEggPreview('coffee');
-  }, [flashEggPreview]);
-
   const value = useMemo<StageContextValue>(
     () => ({
       hoveredId,
       setHoveredId,
       touchPreviewId,
       setTouchPreviewId,
-      activeEggPreview,
-      coffeeRefills,
-      coffeeBurstTick,
-      triggerCoffeeEgg,
       isSceneReady,
       setSceneReady,
       sceneFailed,
@@ -96,10 +71,6 @@ export function StageProvider({ children }: { children: ReactNode }) {
     [
       hoveredId,
       touchPreviewId,
-      activeEggPreview,
-      coffeeRefills,
-      coffeeBurstTick,
-      triggerCoffeeEgg,
       isSceneReady,
       sceneFailed,
       rememberPanelOrigin,

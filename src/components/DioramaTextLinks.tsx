@@ -58,7 +58,7 @@ export function DioramaTextLinks() {
       className={`top-16 left-6 z-20 rounded-lg bg-stone-950/75 p-2 backdrop-blur ${visibility}`}
     >
       <ul className="space-y-0.5 font-pixel">
-        {ALL_INTERACTIONS.filter((i) => i.kind !== 'easter-egg').map((item) => (
+        {ALL_INTERACTIONS.map((item) => (
           <li key={item.id}>
             <AccessibleLink item={item} />
           </li>

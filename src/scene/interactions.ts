@@ -6,10 +6,9 @@ export type InteractionId =
   | 'books'
   | 'uses'
   | 'substack'
-  | 'letterboxd'
-  | 'coffee';
+  | 'letterboxd';
 
-export type InteractionKind = 'route' | 'external' | 'easter-egg';
+export type InteractionKind = 'route' | 'external';
 
 export interface InteractionTarget {
   id: InteractionId;
@@ -22,7 +21,7 @@ export interface InteractionTarget {
   command: string;
   subtitle: string;
   accent: string;
-  href?: string;
+  href: string;
   /** Preferred node used to anchor the floating 3D label */
   anchorNode: string;
   nodes: readonly string[];
@@ -118,20 +117,6 @@ export const INTERACTIONS: Record<InteractionId, InteractionTarget> = {
     href: 'https://letterboxd.com/rbbalestrin/',
     anchorNode: 'wall_poster',
     nodes: ['wall_poster'],
-  },
-  coffee: {
-    id: 'coffee',
-    kind: 'easter-egg',
-    label: 'Coffee',
-    floatingLabel: 'Coffee',
-    panelTitle: '~/coffee',
-    buttonLabel: 'Refill',
-    objectLabel: 'Coffee Mug',
-    command: 'brew --pour-over',
-    subtitle: 'Coffee addicted · Click for fresh steam',
-    accent: '#f97316',
-    anchorNode: 'coffee_mug',
-    nodes: ['coffee_mug', 'Steam hit area', 'coffee_steam_anchor'],
   },
 };
 
